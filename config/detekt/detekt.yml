@@ -1,0 +1,60 @@
+build:
+  maxIssues: 0
+
+config:
+  validation: true
+  warningsAsErrors: false
+
+complexity:
+  LongMethod:
+    threshold: 140
+  LongParameterList:
+    functionThreshold: 12
+    constructorThreshold: 12
+    ignoreDefaultParameters: true
+    ignoreAnnotated:
+      - Composable
+  TooManyFunctions:
+    thresholdInFiles: 25
+    thresholdInClasses: 25
+    thresholdInInterfaces: 20
+    thresholdInObjects: 20
+    ignorePrivate: true
+  CyclomaticComplexMethod:
+    threshold: 20
+
+naming:
+  MatchingDeclarationName:
+    active: true
+    excludes:
+      - '**/ui/theme/**'
+      - '**/ui/navigation/SynapseNavHost.kt'
+  FunctionNaming:
+    ignoreAnnotated:
+      - Composable
+  TopLevelPropertyNaming:
+    constantPattern: '[A-Z][_A-Za-z0-9]*'
+
+style:
+  MagicNumber:
+    active: false
+  MaxLineLength:
+    maxLineLength: 120
+  ReturnCount:
+    max: 5
+  UnusedPrivateMember:
+    ignoreAnnotated:
+      - Preview
+  ForbiddenComment:
+    active: true
+    comments:
+      - reason: 'No TODO placeholders allowed'
+        value: 'TODO:'
+      - reason: 'No FIXME placeholders allowed'
+        value: 'FIXME:'
+      - reason: 'No STOPSHIP markers allowed'
+        value: 'STOPSHIP:'
+
+exceptions:
+  TooGenericExceptionCaught:
+    active: false

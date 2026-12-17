@@ -1,0 +1,10 @@
+HSPLcom/synapse/wa/SynapseApplication;->onCreate()V
+HSPLcom/synapse/wa/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/synapse/wa/MainActivity;->onResume()V
+HSPLcom/synapse/wa/ui/navigation/SynapseAppShellKt;->SynapseAppShell(Landroidx/compose/runtime/Composer;I)V
+HSPLcom/synapse/wa/ui/screen/dashboard/DashboardScreenKt;->DashboardScreen(Lcom/synapse/wa/ui/screen/dashboard/DashboardUiState;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+HSPLcom/synapse/wa/ui/shaders/SynapseShadersKt;->DotLatticeBackground(Landroidx/compose/ui/Modifier;Landroidx/compose/ui/geometry/Offset;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+HSPLcom/synapse/wa/ui/components/ThreeUiComponentsKt;->DitheredHoldButton(Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+HSPLcom/synapse/wa/ui/screen/cleanup/CleanupDockScreenKt;->CleanupDockScreen(Lcom/synapse/wa/ui/screen/cleanup/CleanupDockUiState;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+HSPLcom/synapse/wa/data/db/SynapseDatabase_Impl;->**(**)**
+HSPLcom/synapse/wa/domain/spam/SpamClassifier;->classify(Lcom/synapse/wa/domain/spam/TransientNotificationSignal;Ljava/util/List;ZF)Lcom/synapse/wa/domain/spam/SpamClassificationResult;

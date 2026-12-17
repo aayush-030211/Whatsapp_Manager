@@ -1,0 +1,919 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "a5760df126edf071128c1a47c4442854",
+    "entities": [
+      {
+        "tableName": "chats",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`chat_key` TEXT NOT NULL, `source_package` TEXT NOT NULL, `display_title` TEXT NOT NULL, `normalized_title` TEXT NOT NULL, `is_group` INTEGER NOT NULL, `is_allowlisted` INTEGER NOT NULL, `is_pinned_exempt` INTEGER NOT NULL, `last_active_at_ms` INTEGER NOT NULL, `created_at_ms` INTEGER NOT NULL, `updated_at_ms` INTEGER NOT NULL, PRIMARY KEY(`chat_key`))",
+        "fields": [
+          {
+            "fieldPath": "chatKey",
+            "columnName": "chat_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourcePackage",
+            "columnName": "source_package",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayTitle",
+            "columnName": "display_title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "normalizedTitle",
+            "columnName": "normalized_title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isGroup",
+            "columnName": "is_group",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isAllowlisted",
+            "columnName": "is_allowlisted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isPinnedExempt",
+            "columnName": "is_pinned_exempt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastActiveAtMs",
+            "columnName": "last_active_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMs",
+            "columnName": "created_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMs",
+            "columnName": "updated_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "chat_key"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_chats_source_package_normalized_title",
+            "unique": false,
+            "columnNames": [
+              "source_package",
+              "normalized_title"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_chats_source_package_normalized_title` ON `${TABLE_NAME}` (`source_package`, `normalized_title`)"
+          },
+          {
+            "name": "index_chats_is_group",
+            "unique": false,
+            "columnNames": [
+              "is_group"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_chats_is_group` ON `${TABLE_NAME}` (`is_group`)"
+          },
+          {
+            "name": "index_chats_is_allowlisted",
+            "unique": false,
+            "columnNames": [
+              "is_allowlisted"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_chats_is_allowlisted` ON `${TABLE_NAME}` (`is_allowlisted`)"
+          },
+          {
+            "name": "index_chats_last_active_at_ms",
+            "unique": false,
+            "columnNames": [
+              "last_active_at_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_chats_last_active_at_ms` ON `${TABLE_NAME}` (`last_active_at_ms`)"
+          }
+        ]
+      },
+      {
+        "tableName": "sorted_files",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `source_uri` TEXT NOT NULL, `source_path` TEXT NOT NULL, `dest_path` TEXT NOT NULL, `group_chat_key` TEXT, `assigned_group_title` TEXT NOT NULL, `sanitized_folder_name` TEXT NOT NULL, `media_type` TEXT NOT NULL, `size_bytes` INTEGER NOT NULL, `sha256` TEXT NOT NULL, `is_duplicate_skipped` INTEGER NOT NULL, `is_moved_source_deleted` INTEGER NOT NULL, `attribution_status` TEXT NOT NULL, `attribution_confidence` REAL NOT NULL, `attribution_reason` TEXT NOT NULL, `source_modified_at_ms` INTEGER NOT NULL, `sorted_at_ms` INTEGER NOT NULL, `verify_status` TEXT NOT NULL, FOREIGN KEY(`group_chat_key`) REFERENCES `chats`(`chat_key`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceUri",
+            "columnName": "source_uri",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourcePath",
+            "columnName": "source_path",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "destPath",
+            "columnName": "dest_path",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupChatKey",
+            "columnName": "group_chat_key",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "assignedGroupTitle",
+            "columnName": "assigned_group_title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sanitizedFolderName",
+            "columnName": "sanitized_folder_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mediaType",
+            "columnName": "media_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sizeBytes",
+            "columnName": "size_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sha256",
+            "columnName": "sha256",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDuplicateSkipped",
+            "columnName": "is_duplicate_skipped",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isMovedSourceDeleted",
+            "columnName": "is_moved_source_deleted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attributionStatus",
+            "columnName": "attribution_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attributionConfidence",
+            "columnName": "attribution_confidence",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attributionReason",
+            "columnName": "attribution_reason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceModifiedAtMs",
+            "columnName": "source_modified_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortedAtMs",
+            "columnName": "sorted_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "verifyStatus",
+            "columnName": "verify_status",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sorted_files_source_uri",
+            "unique": true,
+            "columnNames": [
+              "source_uri"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_sorted_files_source_uri` ON `${TABLE_NAME}` (`source_uri`)"
+          },
+          {
+            "name": "index_sorted_files_sha256",
+            "unique": false,
+            "columnNames": [
+              "sha256"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sorted_files_sha256` ON `${TABLE_NAME}` (`sha256`)"
+          },
+          {
+            "name": "index_sorted_files_group_chat_key",
+            "unique": false,
+            "columnNames": [
+              "group_chat_key"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sorted_files_group_chat_key` ON `${TABLE_NAME}` (`group_chat_key`)"
+          },
+          {
+            "name": "index_sorted_files_attribution_status",
+            "unique": false,
+            "columnNames": [
+              "attribution_status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sorted_files_attribution_status` ON `${TABLE_NAME}` (`attribution_status`)"
+          },
+          {
+            "name": "index_sorted_files_verify_status",
+            "unique": false,
+            "columnNames": [
+              "verify_status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sorted_files_verify_status` ON `${TABLE_NAME}` (`verify_status`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "chats",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "group_chat_key"
+            ],
+            "referencedColumns": [
+              "chat_key"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "junk_queue",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `chat_key` TEXT NOT NULL, `source_package` TEXT NOT NULL, `chat_title_snapshot` TEXT NOT NULL, `is_group` INTEGER NOT NULL, `status` TEXT NOT NULL, `matched_rule_id` TEXT NOT NULL, `matched_rule_label` TEXT NOT NULL, `spam_score` REAL NOT NULL, `trigger_source` TEXT NOT NULL, `last_message_timestamp_ms` INTEGER NOT NULL, `queued_at_ms` INTEGER NOT NULL, `updated_at_ms` INTEGER NOT NULL, FOREIGN KEY(`chat_key`) REFERENCES `chats`(`chat_key`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chatKey",
+            "columnName": "chat_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourcePackage",
+            "columnName": "source_package",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chatTitleSnapshot",
+            "columnName": "chat_title_snapshot",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isGroup",
+            "columnName": "is_group",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "matchedRuleId",
+            "columnName": "matched_rule_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "matchedRuleLabel",
+            "columnName": "matched_rule_label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spamScore",
+            "columnName": "spam_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "triggerSource",
+            "columnName": "trigger_source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastMessageTimestampMs",
+            "columnName": "last_message_timestamp_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "queuedAtMs",
+            "columnName": "queued_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMs",
+            "columnName": "updated_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_junk_queue_chat_key_status",
+            "unique": false,
+            "columnNames": [
+              "chat_key",
+              "status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_junk_queue_chat_key_status` ON `${TABLE_NAME}` (`chat_key`, `status`)"
+          },
+          {
+            "name": "index_junk_queue_status_queued_at_ms",
+            "unique": false,
+            "columnNames": [
+              "status",
+              "queued_at_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_junk_queue_status_queued_at_ms` ON `${TABLE_NAME}` (`status`, `queued_at_ms`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "chats",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "chat_key"
+            ],
+            "referencedColumns": [
+              "chat_key"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "spam_rules",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rule_id` TEXT NOT NULL, `name` TEXT NOT NULL, `pattern` TEXT NOT NULL, `is_regex` INTEGER NOT NULL, `weight` REAL NOT NULL, `is_enabled` INTEGER NOT NULL, `is_built_in` INTEGER NOT NULL, `match_count` INTEGER NOT NULL, `updated_at_ms` INTEGER NOT NULL, PRIMARY KEY(`rule_id`))",
+        "fields": [
+          {
+            "fieldPath": "ruleId",
+            "columnName": "rule_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pattern",
+            "columnName": "pattern",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isRegex",
+            "columnName": "is_regex",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weight",
+            "columnName": "weight",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isEnabled",
+            "columnName": "is_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isBuiltIn",
+            "columnName": "is_built_in",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "matchCount",
+            "columnName": "match_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMs",
+            "columnName": "updated_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "rule_id"
+          ]
+        }
+      },
+      {
+        "tableName": "ttl_rules",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rule_id` TEXT NOT NULL, `name` TEXT NOT NULL, `target_type` TEXT NOT NULL, `retention_days` INTEGER NOT NULL, `is_enabled` INTEGER NOT NULL, `exclude_allowlisted` INTEGER NOT NULL, `exclude_pinned` INTEGER NOT NULL, `updated_at_ms` INTEGER NOT NULL, PRIMARY KEY(`rule_id`))",
+        "fields": [
+          {
+            "fieldPath": "ruleId",
+            "columnName": "rule_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetType",
+            "columnName": "target_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "retentionDays",
+            "columnName": "retention_days",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isEnabled",
+            "columnName": "is_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "excludeAllowlisted",
+            "columnName": "exclude_allowlisted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "excludePinned",
+            "columnName": "exclude_pinned",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMs",
+            "columnName": "updated_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "rule_id"
+          ]
+        }
+      },
+      {
+        "tableName": "learned_attribution_hints",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `source_subdir` TEXT NOT NULL, `media_type` TEXT NOT NULL, `hour_bucket` INTEGER NOT NULL, `target_chat_key` TEXT NOT NULL, `hit_count` INTEGER NOT NULL, `last_used_at_ms` INTEGER NOT NULL, FOREIGN KEY(`target_chat_key`) REFERENCES `chats`(`chat_key`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceSubdir",
+            "columnName": "source_subdir",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mediaType",
+            "columnName": "media_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hourBucket",
+            "columnName": "hour_bucket",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetChatKey",
+            "columnName": "target_chat_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hitCount",
+            "columnName": "hit_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastUsedAtMs",
+            "columnName": "last_used_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_learned_attribution_hints_source_subdir_media_type_hour_bucket_target_chat_key",
+            "unique": true,
+            "columnNames": [
+              "source_subdir",
+              "media_type",
+              "hour_bucket",
+              "target_chat_key"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_learned_attribution_hints_source_subdir_media_type_hour_bucket_target_chat_key` ON `${TABLE_NAME}` (`source_subdir`, `media_type`, `hour_bucket`, `target_chat_key`)"
+          },
+          {
+            "name": "index_learned_attribution_hints_target_chat_key",
+            "unique": false,
+            "columnNames": [
+              "target_chat_key"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_learned_attribution_hints_target_chat_key` ON `${TABLE_NAME}` (`target_chat_key`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "chats",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "target_chat_key"
+            ],
+            "referencedColumns": [
+              "chat_key"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "attribution_signals",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `chat_key` TEXT NOT NULL, `chat_title` TEXT NOT NULL, `source_package` TEXT NOT NULL, `is_group` INTEGER NOT NULL, `media_type_hint` TEXT, `posted_at_ms` INTEGER NOT NULL, `expires_at_ms` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chatKey",
+            "columnName": "chat_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chatTitle",
+            "columnName": "chat_title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourcePackage",
+            "columnName": "source_package",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isGroup",
+            "columnName": "is_group",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mediaTypeHint",
+            "columnName": "media_type_hint",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "postedAtMs",
+            "columnName": "posted_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expiresAtMs",
+            "columnName": "expires_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_attribution_signals_posted_at_ms",
+            "unique": false,
+            "columnNames": [
+              "posted_at_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_attribution_signals_posted_at_ms` ON `${TABLE_NAME}` (`posted_at_ms`)"
+          },
+          {
+            "name": "index_attribution_signals_expires_at_ms",
+            "unique": false,
+            "columnNames": [
+              "expires_at_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_attribution_signals_expires_at_ms` ON `${TABLE_NAME}` (`expires_at_ms`)"
+          }
+        ]
+      },
+      {
+        "tableName": "cleanup_runs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`run_id` TEXT NOT NULL, `started_at_ms` INTEGER NOT NULL, `finished_at_ms` INTEGER, `is_dry_run` INTEGER NOT NULL, `confirm_token_digest` TEXT NOT NULL, `requested_count` INTEGER NOT NULL, `deleted_count` INTEGER NOT NULL, `failed_count` INTEGER NOT NULL, `skipped_count` INTEGER NOT NULL, `status` TEXT NOT NULL, `abort_reason` TEXT, PRIMARY KEY(`run_id`))",
+        "fields": [
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAtMs",
+            "columnName": "started_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "finishedAtMs",
+            "columnName": "finished_at_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isDryRun",
+            "columnName": "is_dry_run",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confirmTokenDigest",
+            "columnName": "confirm_token_digest",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "requestedCount",
+            "columnName": "requested_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedCount",
+            "columnName": "deleted_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "failedCount",
+            "columnName": "failed_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "skippedCount",
+            "columnName": "skipped_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "abortReason",
+            "columnName": "abort_reason",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "run_id"
+          ]
+        }
+      },
+      {
+        "tableName": "cleanup_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `run_id` TEXT NOT NULL, `queue_item_id` INTEGER, `chat_key` TEXT NOT NULL, `chat_title_snapshot` TEXT NOT NULL, `source_package` TEXT NOT NULL, `outcome` TEXT NOT NULL, `selector_tier_used` TEXT NOT NULL, `failure_reason` TEXT, `attempted_at_ms` INTEGER NOT NULL, `duration_ms` INTEGER NOT NULL, FOREIGN KEY(`run_id`) REFERENCES `cleanup_runs`(`run_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`queue_item_id`) REFERENCES `junk_queue`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "runId",
+            "columnName": "run_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "queueItemId",
+            "columnName": "queue_item_id",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "chatKey",
+            "columnName": "chat_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "chatTitleSnapshot",
+            "columnName": "chat_title_snapshot",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourcePackage",
+            "columnName": "source_package",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outcome",
+            "columnName": "outcome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "selectorTierUsed",
+            "columnName": "selector_tier_used",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "failureReason",
+            "columnName": "failure_reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attemptedAtMs",
+            "columnName": "attempted_at_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationMs",
+            "columnName": "duration_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_cleanup_items_run_id",
+            "unique": false,
+            "columnNames": [
+              "run_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_cleanup_items_run_id` ON `${TABLE_NAME}` (`run_id`)"
+          },
+          {
+            "name": "index_cleanup_items_queue_item_id",
+            "unique": false,
+            "columnNames": [
+              "queue_item_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_cleanup_items_queue_item_id` ON `${TABLE_NAME}` (`queue_item_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "cleanup_runs",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "run_id"
+            ],
+            "referencedColumns": [
+              "run_id"
+            ]
+          },
+          {
+            "table": "junk_queue",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "queue_item_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a5760df126edf071128c1a47c4442854')"
+    ]
+  }
+}

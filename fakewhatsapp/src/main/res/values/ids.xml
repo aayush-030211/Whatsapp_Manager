@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="conversations_list" type="id" />
+    <item name="contact_row_container" type="id" />
+    <item name="conversations_row_contact_name" type="id" />
+    <item name="menuitem_overflow" type="id" />
+    <item name="delete_media_checkbox" type="id" />
+    <item name="conversation_contact_name" type="id" />
+    <item name="entry" type="id" />
+    <item name="send" type="id" />
+</resources>

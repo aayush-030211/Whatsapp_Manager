@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="synapse_wa.db" />
+        <exclude domain="database" path="synapse_wa.db-wal" />
+        <exclude domain="database" path="synapse_wa.db-shm" />
+        <exclude domain="file" path="datastore/synapse_prefs.preferences_pb" />
+        <exclude domain="file" path="datastore/style_twin_prefs.preferences_pb" />
+        <exclude domain="file" path="styletwin_models" />
+        <exclude domain="file" path="crypto" />
+        <exclude domain="file" path="crypto_mig_bak" />
+        <exclude domain="sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="synapse_wa.db" />
+        <exclude domain="database" path="synapse_wa.db-wal" />
+        <exclude domain="database" path="synapse_wa.db-shm" />
+        <exclude domain="file" path="datastore/synapse_prefs.preferences_pb" />
+        <exclude domain="file" path="datastore/style_twin_prefs.preferences_pb" />
+        <exclude domain="file" path="styletwin_models" />
+        <exclude domain="file" path="crypto" />
+        <exclude domain="file" path="crypto_mig_bak" />
+        <exclude domain="sharedpref" path="." />
+    </device-transfer>
+</data-extraction-rules>

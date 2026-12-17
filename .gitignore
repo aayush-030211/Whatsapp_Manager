@@ -1,0 +1,23 @@
+# Gradle & build artifacts
+.gradle/
+.kotlin/
+.cxx/
+build/
+*/build/
+local.properties
+*.apk
+*.aab
+*.hprof
+.idea/
+*.iml
+.DS_Store
+
+# Keystores & local secrets
+*.jks
+*.keystore
+.env*
+captures/
+
+# Local AI agent & spec-kit tooling (kept local, excluded from GitHub)
+.agents/
+.specify/

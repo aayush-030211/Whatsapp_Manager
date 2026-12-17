@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Synapse.WA</string>
+    <string name="accessibility_service_description">Synapse.WA only interacts with WhatsApp and WhatsApp Business during a user-confirmed cleanup run to select, delete, and verify flagged chats.</string>
+    <string name="accessibility_service_label">Synapse.WA Cleanup Driver</string>
+    <string name="notification_listener_label">Synapse.WA Metadata Listener</string>
+
+    <!-- Dashboard Metrics -->
+    <string name="metric_storage_saved">STORAGE SAVED</string>
+    <string name="metric_ads_flagged">ADS FLAGGED</string>
+    <string name="metric_pending_deletion">CHATS PENDING DELETION</string>
+    <string name="metric_storage_breakdown_fmt">%1$s DEDUPED • %2$s FREED</string>
+
+    <!-- Actions & Controls -->
+    <string name="action_open_cleanup_dock">OPEN CLEANUP DOCK</string>
+    <string name="action_run_reconcile">RECONCILE STORAGE</string>
+    <string name="action_evaluate_ttl">EVALUATE TTL RULES</string>
+    <string name="action_hold_to_execute">HOLD TO EXECUTE CLEANUP (%1$d)</string>
+    <string name="action_hold_to_dry_run">HOLD FOR DRY RUN (%1$d)</string>
+    <string name="action_abort_cleanup">ABORT CLEANUP</string>
+    <string name="action_reassign_group">REASSIGN GROUP</string>
+    <string name="action_select_all">SELECT ALL</string>
+    <string name="action_clear_selection">CLEAR</string>
+    <string name="action_grant">GRANT</string>
+    <string name="action_open_app_info">OPEN APP INFO</string>
+
+    <!-- Warnings & Safety Copy -->
+    <string name="warning_move_mode_title">ENABLE OPT-IN MOVE MODE?</string>
+    <string name="warning_move_mode_body">Moving files deletes WhatsApp\'s original media file after SHA-256 verification. WhatsApp chats will display \"Sorry, this media file doesn\'t exist on your internal storage\". Copy Mode is strongly recommended.</string>
+    <string name="warning_restricted_settings_title">ANDROID 13+ RESTRICTED SETTINGS</string>
+    <string name="warning_restricted_settings_body">For sideloaded APKs, open App Info, tap the top-right 3-dot menu, and select \"Allow restricted settings\" before enabling Notification Listener or Accessibility.</string>
+
+    <!-- Empty & Error States -->
+    <string name="empty_junk_queue">NO CHATS FLAGGED IN QUEUE. SYSTEM IDLE.</string>
+    <string name="empty_sorted_files">NO SORTED MEDIA INDEXED YET. TAP RECONCILE STORAGE.</string>
+    <string name="empty_run_log">NO CLEANUP RUNS RECORDED.</string>
+    <string name="cleanup_notification_channel_name">Cleanup Execution Telemetry</string>
+    <string name="cleanup_notification_title">Synapse.WA Cleanup Active</string>
+    <string name="cleanup_notification_progress_fmt">Processing %1$d/%2$d (%3$s)</string>
+
+    <!-- Crypto Status & Hybrid PQC Security -->
+    <string name="crypto_nav_label">CRYPTO</string>
+    <string name="crypto_status_title">CRYPTO // SECURITY STATUS</string>
+    <string name="crypto_scope_notice">Hybrid post-quantum: X25519 + ML-KEM-768, Ed25519 + ML-DSA-65, AES-256-GCM (Synapse.WA local data and exports; WhatsApp protocol unchanged).</string>
+    <string name="crypto_action_rotate_keys">ROTATE KEYS</string>
+    <string name="crypto_action_pair_device">PAIR / VERIFY DEVICE</string>
+    <string name="crypto_action_export_archive">EXPORT ARCHIVE</string>
+    <string name="crypto_action_import_archive">IMPORT ARCHIVE</string>
+    <string name="crypto_action_recover_biometric">RE-PROVISION BIOMETRIC KEY</string>
+    <string name="crypto_shred_title">DANGER ZONE // CRYPTO-SHRED ALL DATA</string>
+    <string name="crypto_shred_body">Irreversibly deletes Android Keystore keys, zeroizes DEKs, wipes SQLCipher database, encrypted preferences, Style Twin models, and staged archives.</string>
+    <string name="crypto_shred_hold_label">HOLD 1.2S TO CRYPTO-SHRED ALL DATA</string>
+    <string name="crypto_shred_confirm_title">CONFIRM IRREVERSIBLE CRYPTO-SHRED</string>
+    <string name="crypto_shred_confirm_body">This permanently destroys all local Synapse.WA keys and encrypted data. WhatsApp chats inside WhatsApp are untouched.</string>
+    <string name="crypto_shred_confirm_button">SHRED ALL DATA</string>
+    <string name="crypto_cancel">CANCEL</string>
+</resources>
