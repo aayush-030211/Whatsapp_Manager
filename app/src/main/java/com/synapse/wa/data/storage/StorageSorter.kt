@@ -365,7 +365,7 @@ class StorageSorter
             }
         }
 
-        private fun shouldSkipCandidate(
+        private suspend fun shouldSkipCandidate(
             file: File,
             existingByUri: Map<String, SortedFileEntity>,
         ): Boolean {

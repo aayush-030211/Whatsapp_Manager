@@ -112,7 +112,7 @@ class CleanupDockViewModel
                             items.map { item ->
                                 val override = overrides[item.id]
                                 if (override != null) {
-                                    item.copy(status = if (override) JunkStatus.SELECTED else JunkStatus.PENDING_REVIEW)
+                                    item.copy(status = if (override) JunkStatus.SELECTED else JunkStatus.PENDING)
                                 } else {
                                     item
                                 }
