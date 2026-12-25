@@ -22,6 +22,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.synapse.wa.brain.BrainScreen
+import com.synapse.wa.brain.BrainViewModel
 import com.synapse.wa.crypto.ui.CryptoStatusScreen
 import com.synapse.wa.crypto.ui.CryptoStatusViewModel
 import com.synapse.wa.styletwin.ui.screen.StyleTwinHubScreen
@@ -44,6 +46,7 @@ import com.synapse.wa.ui.theme.SynapseColors
 
 /** Navigation route constants for Synapse.WA screens. */
 object SynapseRoutes {
+    const val BRAIN = "brain"
     const val DASHBOARD = "dashboard"
     const val CLEANUP = "cleanup"
     const val RULES = "rules"
@@ -64,6 +67,7 @@ fun SynapseAppShell(openStyleTwin: Boolean = false) {
     val topTabs =
         listOf(
             SynapseRoutes.DASHBOARD to "DASH",
+            SynapseRoutes.BRAIN to "BRAIN",
             SynapseRoutes.CLEANUP to "DOCK",
             SynapseRoutes.RULES to "RULES",
             SynapseRoutes.FILES to "FILES",
@@ -131,6 +135,15 @@ fun SynapseAppShell(openStyleTwin: Boolean = false) {
                     }
                 },
             ) {
+                composable(SynapseRoutes.BRAIN) {
+                    val vm: BrainViewModel = hiltViewModel()
+                    val state by vm.uiState.collectAsStateWithLifecycle()
+                    BrainScreen(
+                        state = state,
+                        onEvent = vm::onEvent,
+                        onNavigateCleanupDock = { navController.navigate(SynapseRoutes.CLEANUP) },
+                    )
+                }
                 composable(SynapseRoutes.DASHBOARD) {
                     val vm: DashboardViewModel = hiltViewModel()
                     val state by vm.uiState.collectAsStateWithLifecycle()

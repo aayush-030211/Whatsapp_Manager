@@ -23,7 +23,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -767,14 +771,16 @@ fun TopUtilityStrip(
             modifier
                 .fillMaxWidth()
                 .background(SynapseColors.Obsidian)
-                .border(1.dp, SynapseColors.GraphiteBorder),
+                .statusBarsPadding()
+                .border(1.dp, SynapseColors.GraphiteBorder)
+                .horizontalScroll(rememberScrollState()),
     ) {
         items.forEach { (route, label) ->
             val selected = route == currentRoute
             Box(
                 modifier =
                     Modifier
-                        .weight(1f)
+                        .widthIn(min = 60.dp)
                         .defaultMinSize(minHeight = 48.dp)
                         .background(if (selected) SynapseColors.PureWhite else SynapseColors.Obsidian)
                         .clickable(
@@ -783,7 +789,7 @@ fun TopUtilityStrip(
                             role = Role.Tab,
                             onClick = { onNavigate(route) },
                         )
-                        .padding(horizontal = 4.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

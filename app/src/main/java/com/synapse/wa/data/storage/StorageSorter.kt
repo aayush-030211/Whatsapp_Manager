@@ -329,7 +329,12 @@ class StorageSorter
                     fileCopier.copyToSafTree(sourceFile, safRoot, category, sanitizedFolder)
                 } else {
                     val synapseRoot = rootResolver.resolveSynapseFileRoot(externalRoot)
-                    val categoryRoot = rootResolver.resolveCategoryRoot(synapseRoot, isUnsorted)
+                    val categoryRoot =
+                        if (isUnsorted) {
+                            synapseRoot
+                        } else {
+                            rootResolver.resolveCategoryRoot(synapseRoot, isUnsorted = false)
+                        }
                     fileCopier.copyAndVerifyFile(sourceFile, categoryRoot, sanitizedFolder, moveMode)
                 }
 

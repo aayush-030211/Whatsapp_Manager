@@ -33,7 +33,7 @@ class PartialFileGuard
             val hasIgnoredMarker =
                 IGNORED_PREFIXES.any { name.startsWith(it) } ||
                     IGNORED_SUFFIXES.any { name.endsWith(it) }
-            return !hasIgnoredMarker && name != ".nomedia"
+            return !hasIgnoredMarker && name != ".nomedia" && !HEX_CACHE_REGEX.matches(name)
         }
 
         /** Checks filename markers and MediaStore pending flag synchronously. */
@@ -43,7 +43,7 @@ class PartialFileGuard
         ): Boolean {
             if (isPendingFlag != 0) return false
             val lower = fileName.lowercase()
-            if (lower == ".nomedia") return false
+            if (lower == ".nomedia" || HEX_CACHE_REGEX.matches(lower)) return false
             return IGNORED_PREFIXES.none { lower.startsWith(it) } &&
                 IGNORED_SUFFIXES.none { lower.endsWith(it) }
         }
@@ -118,5 +118,6 @@ class PartialFileGuard
             const val DEFAULT_STABILITY_DELAY_MS = 750L
             private val IGNORED_PREFIXES = listOf(".pending-", ".trashed-")
             private val IGNORED_SUFFIXES = listOf(".tmp", ".part", ".partial", ".download", "~", ".synapse.tmp")
+            private val HEX_CACHE_REGEX = Regex("^[0-9a-f]{32}$")
         }
     }
