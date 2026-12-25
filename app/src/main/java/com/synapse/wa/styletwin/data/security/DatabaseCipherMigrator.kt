@@ -5,8 +5,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.synapse.wa.crypto.CryptoMigrationCoordinator
 import com.synapse.wa.crypto.CryptoResult
+import com.synapse.wa.crypto.DefaultKeyManager
 import com.synapse.wa.data.db.SynapseDatabase
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import timber.log.Timber
@@ -15,15 +17,15 @@ import java.io.FileInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Provides a [SupportSQLiteOpenHelper.Factory] for Room (encrypted in prod, overridable in JVM tests). */
+/** Provides a [SupportSQLiteOpenHelper.Factory] for Room (encrypted in prod, overridable in tests). */
 interface DatabaseOpenHelperFactoryProvider {
     fun create(context: Context): SupportSQLiteOpenHelper.Factory
 }
 
 /**
  * Production SQLCipher [SupportOpenHelperFactory] provider that loads `libsqlcipher.so`,
- * runs crash-safe v1 -> v2 key migration, converts any plaintext v1 SQLite DB before Room
- * opens, and supplies the Envelope v2 protected 32-byte `DEK_DB`.
+ * runs crash-safe v1 -> v2 key migration ONLY when legacy files exist on disk, converts any
+ * plaintext v1 SQLite DB before Room opens, and supplies the Envelope v2 protected 32-byte `DEK_DB`.
  */
 @Singleton
 class ProductionCipherOpenHelperFactoryProvider
@@ -35,14 +37,41 @@ class ProductionCipherOpenHelperFactoryProvider
     ) : DatabaseOpenHelperFactoryProvider {
         override fun create(context: Context): SupportSQLiteOpenHelper.Factory {
             cipherMigrator.loadSqlCipherNativeLib()
-            val migrationResult = runBlocking { migrationCoordinator.get().runMigrationIfNeeded() }
-            if (migrationResult is CryptoResult.Failure) {
-                Timber.e("Startup crypto migration failed: %s", migrationResult.error)
+            val dbFile = context.getDatabasePath(SynapseDatabase.DB_NAME)
+            val dekStoreFile =
+                File(
+                    File(context.filesDir, DefaultKeyManager.CRYPTO_DIR_NAME),
+                    DefaultKeyManager.DEK_STORE_FILENAME,
+                )
+            val datastoreDir = File(context.filesDir, "datastore")
+            val hasLegacyState =
+                !dekStoreFile.exists() &&
+                    (
+                        dbFile.exists() ||
+                            File(datastoreDir, "style_twin_prefs.preferences_pb").exists() ||
+                            File(datastoreDir, "synapse_prefs.preferences_pb").exists()
+                    )
+            if (hasLegacyState) {
+                val migrationResult =
+                    runBlocking {
+                        withTimeoutOrNull(STARTUP_MIGRATION_TIMEOUT_MS) {
+                            migrationCoordinator.get().runMigrationIfNeeded()
+                        }
+                    }
+                when (migrationResult) {
+                    null -> Timber.e("Startup crypto migration timed out; continuing safely")
+                    is CryptoResult.Failure ->
+                        Timber.e("Startup crypto migration failed: %s", migrationResult.error)
+                    is CryptoResult.Success -> Unit
+                }
             }
             val keyBytes = keyProvider.getOrCreateDatabaseKey()
-            val dbFile = context.getDatabasePath(SynapseDatabase.DB_NAME)
             cipherMigrator.ensureEncryptedIfPlaintext(dbFile, keyBytes)
             return SupportOpenHelperFactory(keyBytes)
+        }
+
+        private companion object {
+            const val STARTUP_MIGRATION_TIMEOUT_MS = 10_000L
         }
     }
 

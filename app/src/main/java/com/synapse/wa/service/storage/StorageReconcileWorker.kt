@@ -80,6 +80,7 @@ class WorkScheduler
                     .build()
             val request =
                 PeriodicWorkRequestBuilder<StorageReconcileWorker>(6, TimeUnit.HOURS)
+                    .setInitialDelay(30, TimeUnit.SECONDS)
                     .setConstraints(constraints)
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
                     .build()

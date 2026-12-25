@@ -998,8 +998,15 @@ class DefaultKeyManager
                 }
             }
 
-        /** Returns `true` if `dek_store.bin` already exists on disk. */
-        internal fun hasDekStoreFile(): Boolean = storeCodec.dekStoreFile().exists()
+        /** Returns `true` if `dek_store.bin` already exists on disk without creating directories. */
+        internal fun hasDekStoreFile(): Boolean =
+            File(File(context.filesDir, CRYPTO_DIR_NAME), DEK_STORE_FILENAME).exists()
+
+        /** Returns the storage KEK [ProtectionLevel] without provisioning PQC identity keys. */
+        internal fun currentStorageProtectionLevel(): ProtectionLevel {
+            val cachedLevel = synchronized(lock) { loadedStore?.metadata?.get(KeyStoreScope.DB)?.protectionLevel }
+            return cachedLevel ?: kekBackend.getProtectionLevel(currentStorageAlias())
+        }
 
         /** Returns a copy of the DEK for [scope] for migration verification. */
         internal fun getDekCopyForVerification(scope: KeyStoreScope): CryptoResult<ByteArray> =

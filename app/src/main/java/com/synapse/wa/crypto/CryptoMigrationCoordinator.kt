@@ -110,7 +110,7 @@ class CryptoMigrationCoordinator
                         migratedFromLegacy = false,
                         verifiedEntries = 0,
                         cleanedLegacyAliases = 0,
-                        protectionLevel = keyManager.status().protectionLevel,
+                        protectionLevel = keyManager.currentStorageProtectionLevel(),
                     ),
                 )
             }
@@ -128,9 +128,13 @@ class CryptoMigrationCoordinator
             }
 
             val dbFile = context.getDatabasePath(SynapseDatabase.DB_NAME)
-            val legacyDbBlob = styleTwinPrefs.getWrappedDbKeyBlob()
-            val hasLegacySalt = synapsePrefs.hasLegacyPlaintextSalt()
-            val hasLegacyStPrefs = styleTwinPrefs.hasLegacyPlaintextSensitivePrefs()
+            val datastoreDir = File(context.filesDir, "datastore")
+            val hasStylePrefsFile = File(datastoreDir, "style_twin_prefs.preferences_pb").exists()
+            val hasSynapsePrefsFile = File(datastoreDir, "synapse_prefs.preferences_pb").exists()
+            val legacyDbBlob = if (hasStylePrefsFile) styleTwinPrefs.getWrappedDbKeyBlob() else null
+            val hasLegacySalt = if (hasSynapsePrefsFile) synapsePrefs.hasLegacyPlaintextSalt() else false
+            val hasLegacyStPrefs =
+                if (hasStylePrefsFile) styleTwinPrefs.hasLegacyPlaintextSensitivePrefs() else false
             val hasLegacyAlias = hasAnyLegacyKeystoreAlias()
             val isFreshInstall =
                 !keyManager.hasDekStoreFile() &&
@@ -161,7 +165,7 @@ class CryptoMigrationCoordinator
                         migratedFromLegacy = false,
                         verifiedEntries = 0,
                         cleanedLegacyAliases = 0,
-                        protectionLevel = keyManager.status().protectionLevel,
+                        protectionLevel = keyManager.currentStorageProtectionLevel(),
                     ),
                 )
             }
