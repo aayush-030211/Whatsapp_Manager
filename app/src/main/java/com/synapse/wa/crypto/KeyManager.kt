@@ -608,6 +608,7 @@ interface KeyManager {
  * `filesDir/crypto/identity_keys.bin`.
  */
 @Singleton
+@Suppress("TooManyFunctions")
 class DefaultKeyManager
     @Inject
     constructor(
