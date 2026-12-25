@@ -11,6 +11,10 @@ interface SortedFileDao {
     @Query("SELECT * FROM sorted_files WHERE source_uri = :sourceUri LIMIT 1")
     suspend fun findBySourceUri(sourceUri: String): SortedFileEntity?
 
+    /** Batched source-URI lookup avoiding N+1 queries during media reconciliation loops. */
+    @Query("SELECT * FROM sorted_files WHERE source_uri IN (:sourceUris)")
+    suspend fun findBySourceUris(sourceUris: List<String>): List<SortedFileEntity>
+
     @Query(
         """
         SELECT * FROM sorted_files
@@ -19,6 +23,54 @@ interface SortedFileDao {
         """,
     )
     suspend fun findVerifiedOriginalBySha256(sha256: String): SortedFileEntity?
+
+    /** Batched SHA-256 deduplication lookup avoiding N+1 queries across large media scans. */
+    @Query(
+        """
+        SELECT * FROM sorted_files
+        WHERE sha256 IN (:sha256s) AND verify_status = 'VERIFIED' AND is_duplicate_skipped = 0
+        """,
+    )
+    suspend fun findVerifiedOriginalsBySha256s(sha256s: List<String>): List<SortedFileEntity>
+
+    @Query("SELECT COUNT(*) FROM sorted_files")
+    suspend fun getCount(): Int
+
+    @Query("SELECT * FROM sorted_files ORDER BY sorted_at_ms DESC, id DESC LIMIT :limit OFFSET :offset")
+    suspend fun getPage(
+        limit: Int,
+        offset: Int,
+    ): List<SortedFileEntity>
+
+    @Query("SELECT COUNT(*) FROM sorted_files WHERE sanitized_folder_name = :folderName")
+    suspend fun getCountInFolder(folderName: String): Int
+
+    @Query(
+        """
+        SELECT * FROM sorted_files
+        WHERE sanitized_folder_name = :folderName
+        ORDER BY sorted_at_ms DESC, id DESC
+        LIMIT :limit OFFSET :offset
+        """,
+    )
+    suspend fun getFolderPage(
+        folderName: String,
+        limit: Int,
+        offset: Int,
+    ): List<SortedFileEntity>
+
+    @Query(
+        """
+        SELECT * FROM sorted_files
+        WHERE sorted_at_ms < :beforeSortedAtMs
+        ORDER BY sorted_at_ms DESC, id DESC
+        LIMIT :limit
+        """,
+    )
+    suspend fun getPageBeforeCursor(
+        beforeSortedAtMs: Long,
+        limit: Int,
+    ): List<SortedFileEntity>
 
     @Query("SELECT * FROM sorted_files WHERE id = :id LIMIT 1")
     suspend fun findById(id: Long): SortedFileEntity?

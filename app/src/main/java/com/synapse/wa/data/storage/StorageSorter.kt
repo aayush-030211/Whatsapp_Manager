@@ -106,17 +106,45 @@ class StorageSorter
                 val groupMap = chatDao.observeKnownGroups().first().associate { it.chatKey to it.displayTitle }
                 val existingFoldersByChat = buildSanitizedFolderMap(groupMap)
 
+                // Batch-prefetch existing entries by source URI to avoid N+1 DAO queries.
+                val existingByUri =
+                    candidates
+                        .map { it.toURI().toString() }
+                        .distinct()
+                        .chunked(SQLITE_BATCH_SIZE)
+                        .flatMap { sortedFileDao.findBySourceUris(it) }
+                        .associateBy { it.sourceUri }
+
                 var sorted = 0
                 var deduped = 0
                 var unsorted = 0
                 var skipped = 0
 
+                val readyFiles = mutableListOf<File>()
                 for (file in candidates) {
-                    if (shouldSkipCandidate(file)) {
+                    if (shouldSkipCandidate(file, existingByUri)) {
                         skipped++
-                        continue
+                    } else {
+                        readyFiles += file
                     }
+                }
 
+                // Hash ready files once and batch-prefetch SHA-256 verified originals.
+                val hashedReady =
+                    readyFiles.map { file ->
+                        val hash = runCatching { hashVerifier.hashFile(file) }.getOrNull()
+                        file to hash
+                    }
+                val verifiedBySha =
+                    hashedReady
+                        .mapNotNull { it.second?.sha256Hex }
+                        .distinct()
+                        .chunked(SQLITE_BATCH_SIZE)
+                        .flatMap { sortedFileDao.findVerifiedOriginalsBySha256s(it) }
+                        .associateBy { it.sha256 }
+                        .toMutableMap()
+
+                for ((file, precomputedHash) in hashedReady) {
                     val candidate = partialFileGuard.toCandidate(file)
                     val outcome =
                         processCandidate(
@@ -133,6 +161,8 @@ class StorageSorter
                             groupMap = groupMap,
                             folderMap = existingFoldersByChat,
                             nowMs = timeProvider.nowMs(),
+                            precomputedHash = precomputedHash,
+                            verifiedBySha = verifiedBySha,
                         )
                     when (outcome) {
                         is AppResult.Success -> {
@@ -226,6 +256,8 @@ class StorageSorter
             groupMap: Map<String, String>,
             folderMap: Map<String, String>,
             nowMs: Long,
+            precomputedHash: FileHashResult?,
+            verifiedBySha: MutableMap<String, SortedFileEntity>,
         ): AppResult<SortedFileEntity> {
             val signals =
                 attributionSignalDao.findSignalsInWindow(
@@ -245,12 +277,13 @@ class StorageSorter
                 }
 
             val sourceHash =
-                runCatching { hashVerifier.hashFile(sourceFile) }.getOrElse { err ->
-                    return AppResult.Failure(AppError.StorageIo("Unable to hash source file", err))
-                }
+                precomputedHash
+                    ?: runCatching { hashVerifier.hashFile(sourceFile) }.getOrElse { err ->
+                        return AppResult.Failure(AppError.StorageIo("Unable to hash source file", err))
+                    }
 
-            // Content-addressed SHA-256 deduplication check
-            val existingHashMatch = sortedFileDao.findVerifiedOriginalBySha256(sourceHash.sha256Hex)
+            // Content-addressed SHA-256 deduplication check (batched map lookup + in-batch updates)
+            val existingHashMatch = verifiedBySha[sourceHash.sha256Hex]
             if (existingHashMatch != null && (File(existingHashMatch.destPath).exists() || useSafFallback)) {
                 val sourceDeleted =
                     if (moveMode && !useSafFallback) {
@@ -325,13 +358,18 @@ class StorageSorter
                             verifyStatus = VerifyStatus.VERIFIED,
                         )
                     val id = sortedFileDao.insertOrReplace(entity)
-                    AppResult.Success(entity.copy(id = id))
+                    val saved = entity.copy(id = id)
+                    verifiedBySha[saved.sha256] = saved
+                    AppResult.Success(saved)
                 }
             }
         }
 
-        private suspend fun shouldSkipCandidate(file: File): Boolean {
-            val existing = sortedFileDao.findBySourceUri(file.toURI().toString())
+        private fun shouldSkipCandidate(
+            file: File,
+            existingByUri: Map<String, SortedFileEntity>,
+        ): Boolean {
+            val existing = existingByUri[file.toURI().toString()]
             val alreadyVerified =
                 existing != null &&
                     existing.verifyStatus == VerifyStatus.VERIFIED &&
@@ -400,5 +438,6 @@ class StorageSorter
 
         companion object {
             private const val SIGNAL_RETENTION_BUFFER_MS = 10 * 60 * 1000L
+            private const val SQLITE_BATCH_SIZE = 900
         }
     }

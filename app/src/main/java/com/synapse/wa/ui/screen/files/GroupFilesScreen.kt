@@ -4,9 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +41,11 @@ import com.synapse.wa.data.db.GroupFolderSummary
 import com.synapse.wa.data.db.SortedFileEntity
 import com.synapse.wa.ui.components.DarkGlassButton
 import com.synapse.wa.ui.components.LightSwitchToggle
+import com.synapse.wa.ui.components.LocalThumbnailImage
+import com.synapse.wa.ui.components.MonochromeEmptyState
+import com.synapse.wa.ui.components.MonochromeSearchBar
+import com.synapse.wa.ui.components.MonochromeSkeletonList
+import com.synapse.wa.ui.components.SYNAPSE_EXPANDED_WIDTH_BREAKPOINT
 import com.synapse.wa.ui.components.SpinningBorderButton
 import com.synapse.wa.ui.screen.dashboard.formatBytes
 import com.synapse.wa.ui.theme.SynapseColors
@@ -54,103 +61,70 @@ fun GroupFilesScreen(
 ) {
     var reassignTargetFile by remember { mutableStateOf<SortedFileEntity?>(null) }
 
-    Column(
+    BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(SynapseColors.PitchBlack)
-                .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+                .background(SynapseColors.PitchBlack),
     ) {
-        MoveModeBanner(
-            moveModeEnabled = state.moveModeEnabled,
-            onToggleMoveMode = { onEvent(GroupFilesEvent.RequestMoveModeChange(it)) },
-        )
+        val isExpanded = maxWidth >= SYNAPSE_EXPANDED_WIDTH_BREAKPOINT
+        val horizontalPadding = if (isExpanded) 28.dp else 16.dp
+        val folderColumns = if (isExpanded) 3 else 2
 
-        state.statusMessage?.let { msg ->
-            Surface(
-                color = SynapseColors.PureWhite,
-                onClick = { onEvent(GroupFilesEvent.ClearStatus) },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = msg,
-                    modifier = Modifier.padding(10.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = SynapseColors.PitchBlack,
-                )
-            }
-        }
-
-        if (state.selectedFolder != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "FOLDER // ${state.selectedFolder}",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = SynapseColors.PureWhite,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                DarkGlassButton(
-                    text = "<- FOLDERS",
-                    onClick = { onEvent(GroupFilesEvent.OpenFolder(null)) },
-                )
-            }
-
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(state.folderFiles, key = { it.id }) { file ->
-                    SortedFileRow(
-                        file = file,
-                        canReassign = state.knownGroups.isNotEmpty(),
-                        onReassignClick = { reassignTargetFile = file },
-                    )
-                }
-            }
-        } else {
-            SpinningBorderButton(
-                text = stringResource(R.string.action_run_reconcile),
-                onClick = { onEvent(GroupFilesEvent.ReconcileNow) },
-                modifier = Modifier.fillMaxWidth(),
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = horizontalPadding, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            MoveModeBanner(
+                moveModeEnabled = state.moveModeEnabled,
+                onToggleMoveMode = { onEvent(GroupFilesEvent.RequestMoveModeChange(it)) },
             )
 
-            if (state.folders.isEmpty()) {
-                Box(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .background(SynapseColors.Obsidian),
-                    contentAlignment = Alignment.Center,
+            MonochromeSearchBar(
+                query = state.searchQuery,
+                onQueryChange = { onEvent(GroupFilesEvent.UpdateSearchQuery(it)) },
+                placeholder =
+                    if (state.selectedFolder != null) {
+                        "FILTER FILES OR MEDIA TYPE..."
+                    } else {
+                        "FILTER GROUP FOLDERS..."
+                    },
+                testTagPrefix = "files_search",
+            )
+
+            state.statusMessage?.let { msg ->
+                Surface(
+                    color = SynapseColors.PureWhite,
+                    onClick = { onEvent(GroupFilesEvent.ClearStatus) },
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = stringResource(R.string.empty_sorted_files),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = SynapseColors.SilverLabel,
+                        text = msg,
+                        modifier = Modifier.padding(10.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = SynapseColors.PitchBlack,
                     )
                 }
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+            }
+
+            if (state.selectedFolder != null) {
+                FolderFilesPane(
+                    folderName = state.selectedFolder,
+                    state = state,
+                    onEvent = onEvent,
+                    onReassignRequest = { reassignTargetFile = it },
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 8.dp),
-                ) {
-                    items(state.folders, key = { it.sanitizedFolderName }) { folder ->
-                        FolderCell(
-                            folder = folder,
-                            onClick = { onEvent(GroupFilesEvent.OpenFolder(folder.sanitizedFolderName)) },
-                        )
-                    }
-                }
+                )
+            } else {
+                FolderGridPane(
+                    folderColumns = folderColumns,
+                    state = state,
+                    onEvent = onEvent,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -171,6 +145,149 @@ fun GroupFilesScreen(
                 reassignTargetFile = null
             },
         )
+    }
+}
+
+@Composable
+private fun FolderFilesPane(
+    folderName: String,
+    state: GroupFilesUiState,
+    onEvent: (GroupFilesEvent) -> Unit,
+    onReassignRequest: (SortedFileEntity) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "FOLDER // $folderName",
+                style = MaterialTheme.typography.titleMedium,
+                color = SynapseColors.PureWhite,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            DarkGlassButton(
+                text = "<- FOLDERS",
+                onClick = { onEvent(GroupFilesEvent.OpenFolder(null)) },
+            )
+        }
+
+        if (state.isLoading) {
+            MonochromeSkeletonList(
+                itemCount = 4,
+                itemMinHeight = 84.dp,
+                modifier = Modifier.weight(1f),
+            )
+        } else if (state.folderFiles.isEmpty()) {
+            val hasQuery = state.searchQuery.isNotBlank()
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                MonochromeEmptyState(
+                    title = if (hasQuery) "NO MATCHING FILES" else "EMPTY FOLDER",
+                    message =
+                        if (hasQuery) {
+                            "No files match \"${state.searchQuery}\"."
+                        } else {
+                            "No sorted media files recorded in this folder yet."
+                        },
+                    ctaLabel = if (hasQuery) "CLEAR SEARCH" else "<- FOLDERS",
+                    onCtaClick = {
+                        if (hasQuery) {
+                            onEvent(GroupFilesEvent.UpdateSearchQuery(""))
+                        } else {
+                            onEvent(GroupFilesEvent.OpenFolder(null))
+                        }
+                    },
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(state.folderFiles, key = { it.id }) { file ->
+                    SortedFileRow(
+                        file = file,
+                        canReassign = state.knownGroups.isNotEmpty(),
+                        onReassignClick = { onReassignRequest(file) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderGridPane(
+    folderColumns: Int,
+    state: GroupFilesUiState,
+    onEvent: (GroupFilesEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SpinningBorderButton(
+            text = stringResource(R.string.action_run_reconcile),
+            onClick = { onEvent(GroupFilesEvent.ReconcileNow) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        if (state.isLoading) {
+            MonochromeSkeletonList(
+                itemCount = 4,
+                itemMinHeight = 96.dp,
+                modifier = Modifier.weight(1f),
+            )
+        } else if (state.folders.isEmpty()) {
+            val hasQuery = state.searchQuery.isNotBlank()
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                MonochromeEmptyState(
+                    title = if (hasQuery) "NO MATCHING FOLDERS" else "NO SORTED FOLDERS",
+                    message =
+                        if (hasQuery) {
+                            "No folders match \"${state.searchQuery}\"."
+                        } else {
+                            stringResource(R.string.empty_sorted_files)
+                        },
+                    ctaLabel =
+                        if (hasQuery) {
+                            "CLEAR SEARCH"
+                        } else {
+                            stringResource(R.string.action_run_reconcile)
+                        },
+                    onCtaClick = {
+                        if (hasQuery) {
+                            onEvent(GroupFilesEvent.UpdateSearchQuery(""))
+                        } else {
+                            onEvent(GroupFilesEvent.ReconcileNow)
+                        }
+                    },
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(folderColumns),
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 8.dp),
+            ) {
+                items(state.folders, key = { it.sanitizedFolderName }) { folder ->
+                    FolderCell(
+                        folder = folder,
+                        onClick = { onEvent(GroupFilesEvent.OpenFolder(folder.sanitizedFolderName)) },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -258,7 +375,10 @@ private fun FolderCell(
         color = if (isUnsorted) SynapseColors.PureWhite else SynapseColors.CarbonSurface,
         border = BorderStroke(1.dp, if (isUnsorted) SynapseColors.PureWhite else SynapseColors.GraphiteBorder),
         shape = RoundedCornerShape(SynapseCornerRadius.TacticalCard),
-        modifier = Modifier.fillMaxWidth(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 96.dp),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
@@ -288,38 +408,52 @@ private fun SortedFileRow(
         color = SynapseColors.CarbonSurface,
         border = BorderStroke(1.dp, SynapseColors.GraphiteBorder),
         shape = RoundedCornerShape(SynapseCornerRadius.TacticalCard),
-        modifier = Modifier.fillMaxWidth(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 76.dp),
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.titleMedium,
-                color = SynapseColors.PureWhite,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LocalThumbnailImage(
+                filePath = file.sourcePath,
+                mediaType = file.mediaType,
+                size = 56.dp,
             )
-            Text(
-                text =
-                    buildString {
-                        append("${file.mediaType.name} • ${formatBytes(file.sizeBytes)}")
-                        append(" • SHA256:${file.sha256.take(8)}")
-                        append(" • CONF=${(file.attributionConfidence * 100).toInt()}%")
-                    },
-                style = MaterialTheme.typography.labelSmall,
-                color = SynapseColors.SilverLabel,
-            )
-            Text(
-                text =
-                    "${file.attributionStatus.name} (${file.attributionReason})" +
-                        if (file.isDuplicateSkipped) " [DEDUPED]" else "",
-                style = MaterialTheme.typography.labelSmall,
-                color = SynapseColors.BoneAccent,
-            )
-            if (canReassign && file.attributionStatus == AttributionStatus.UNSORTED) {
-                DarkGlassButton(
-                    text = stringResource(R.string.action_reassign_group),
-                    onClick = onReassignClick,
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = SynapseColors.PureWhite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Text(
+                    text =
+                        buildString {
+                            append("${file.mediaType.name} • ${formatBytes(file.sizeBytes)}")
+                            append(" • SHA256:${file.sha256.take(8)}")
+                            append(" • CONF=${(file.attributionConfidence * 100).toInt()}%")
+                        },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SynapseColors.SilverLabel,
+                )
+                Text(
+                    text =
+                        "${file.attributionStatus.name} (${file.attributionReason})" +
+                            if (file.isDuplicateSkipped) " [DEDUPED]" else "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SynapseColors.BoneAccent,
+                )
+                if (canReassign && file.attributionStatus == AttributionStatus.UNSORTED) {
+                    DarkGlassButton(
+                        text = stringResource(R.string.action_reassign_group),
+                        onClick = onReassignClick,
+                    )
+                }
             }
         }
     }

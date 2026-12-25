@@ -1,5 +1,13 @@
 package com.synapse.wa.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +39,7 @@ import com.synapse.wa.ui.screen.rules.RulesScreen
 import com.synapse.wa.ui.screen.rules.RulesViewModel
 import com.synapse.wa.ui.screen.runlog.RunLogScreen
 import com.synapse.wa.ui.screen.runlog.RunLogViewModel
+import com.synapse.wa.ui.theme.LocalReducedMotion
 import com.synapse.wa.ui.theme.SynapseColors
 
 /** Navigation route constants for Synapse.WA screens. */
@@ -47,6 +56,7 @@ object SynapseRoutes {
 
 @Composable
 fun SynapseAppShell(openStyleTwin: Boolean = false) {
+    val reducedMotion = LocalReducedMotion.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: SynapseRoutes.DASHBOARD
@@ -88,6 +98,38 @@ fun SynapseAppShell(openStyleTwin: Boolean = false) {
                 navController = navController,
                 startDestination =
                     if (openStyleTwin) SynapseRoutes.STYLE_TWIN else SynapseRoutes.DASHBOARD,
+                enterTransition = {
+                    if (reducedMotion) {
+                        EnterTransition.None
+                    } else {
+                        fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 10 }
+                    }
+                },
+                exitTransition = {
+                    if (reducedMotion) {
+                        ExitTransition.None
+                    } else {
+                        fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { -it / 10 }
+                    }
+                },
+                popEnterTransition = {
+                    if (reducedMotion) {
+                        EnterTransition.None
+                    } else {
+                        fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 10 }
+                    }
+                },
+                popExitTransition = {
+                    if (reducedMotion) {
+                        ExitTransition.None
+                    } else {
+                        fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { it / 10 }
+                    }
+                },
             ) {
                 composable(SynapseRoutes.DASHBOARD) {
                     val vm: DashboardViewModel = hiltViewModel()
@@ -123,7 +165,10 @@ fun SynapseAppShell(openStyleTwin: Boolean = false) {
                 composable(SynapseRoutes.RUN_LOG) {
                     val vm: RunLogViewModel = hiltViewModel()
                     val runs by vm.runs.collectAsStateWithLifecycle()
-                    RunLogScreen(runs = runs)
+                    RunLogScreen(
+                        runs = runs,
+                        onNavigateCleanup = { navController.navigate(SynapseRoutes.CLEANUP) },
+                    )
                 }
                 composable(SynapseRoutes.ONBOARDING) {
                     val vm: OnboardingViewModel = hiltViewModel()

@@ -28,6 +28,7 @@ import com.synapse.wa.data.db.CleanupRunEntity
 import com.synapse.wa.data.db.CleanupRunStatus
 import com.synapse.wa.data.db.CleanupRunWithItems
 import com.synapse.wa.data.db.SelectorTier
+import com.synapse.wa.ui.components.MonochromeEmptyState
 import com.synapse.wa.ui.theme.SynapseColors
 import com.synapse.wa.ui.theme.SynapseCornerRadius
 import com.synapse.wa.ui.theme.SynapseTheme
@@ -39,6 +40,7 @@ import java.util.Locale
 fun RunLogScreen(
     runs: List<CleanupRunWithItems>,
     modifier: Modifier = Modifier,
+    onNavigateCleanup: (() -> Unit)? = null,
 ) {
     Column(
         modifier =
@@ -56,17 +58,14 @@ fun RunLogScreen(
 
         if (runs.isEmpty()) {
             Box(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .background(SynapseColors.Obsidian),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = stringResource(R.string.empty_run_log),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = SynapseColors.SilverLabel,
+                MonochromeEmptyState(
+                    title = "NO RUNS RECORDED",
+                    message = stringResource(R.string.empty_run_log),
+                    ctaLabel = if (onNavigateCleanup != null) "OPEN CLEANUP DOCK" else null,
+                    onCtaClick = onNavigateCleanup,
                 )
             }
         } else {

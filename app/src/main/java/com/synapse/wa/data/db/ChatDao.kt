@@ -80,6 +80,32 @@ interface ChatDao {
     @Query("SELECT * FROM chats WHERE chat_key = :chatKey LIMIT 1")
     suspend fun getByKey(chatKey: String): ChatEntity?
 
+    /** Batched lookup avoiding N+1 queries when resolving multiple chat keys. */
+    @Query("SELECT * FROM chats WHERE chat_key IN (:chatKeys)")
+    suspend fun getByKeys(chatKeys: List<String>): List<ChatEntity>
+
+    @Query("SELECT COUNT(*) FROM chats")
+    suspend fun getCount(): Int
+
+    @Query("SELECT * FROM chats ORDER BY last_active_at_ms DESC, chat_key ASC LIMIT :limit OFFSET :offset")
+    suspend fun getPage(
+        limit: Int,
+        offset: Int,
+    ): List<ChatEntity>
+
+    @Query(
+        """
+        SELECT * FROM chats
+        WHERE last_active_at_ms < :beforeLastActiveMs
+        ORDER BY last_active_at_ms DESC, chat_key ASC
+        LIMIT :limit
+        """,
+    )
+    suspend fun getPageBeforeCursor(
+        beforeLastActiveMs: Long,
+        limit: Int,
+    ): List<ChatEntity>
+
     @Query("SELECT * FROM chats WHERE is_group = 1 ORDER BY display_title ASC")
     fun observeKnownGroups(): Flow<List<ChatEntity>>
 

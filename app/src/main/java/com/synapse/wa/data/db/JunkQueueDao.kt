@@ -24,6 +24,31 @@ interface JunkQueueDao {
     @Query("SELECT * FROM junk_queue WHERE id IN (:ids)")
     suspend fun getByIds(ids: List<Long>): List<JunkQueueEntity>
 
+    /** Batched active queue lookup avoiding N+1 queries inside TTL rule evaluation loops. */
+    @Query(
+        """
+        SELECT * FROM junk_queue
+        WHERE chat_key IN (:chatKeys) AND status IN ('PENDING', 'SELECTED')
+        """,
+    )
+    suspend fun findActiveByChatKeys(chatKeys: List<String>): List<JunkQueueEntity>
+
+    @Query("SELECT COUNT(*) FROM junk_queue WHERE status IN ('PENDING', 'SELECTED')")
+    suspend fun getActiveCount(): Int
+
+    @Query(
+        """
+        SELECT * FROM junk_queue
+        WHERE status IN ('PENDING', 'SELECTED')
+        ORDER BY spam_score DESC, queued_at_ms ASC, id ASC
+        LIMIT :limit OFFSET :offset
+        """,
+    )
+    suspend fun getActivePage(
+        limit: Int,
+        offset: Int,
+    ): List<JunkQueueEntity>
+
     @Transaction
     suspend fun enqueueIfAbsent(candidate: JunkQueueEntity): Boolean {
         val existing = findActiveByChatKey(candidate.chatKey)

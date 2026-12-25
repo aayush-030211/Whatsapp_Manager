@@ -37,6 +37,40 @@ interface CleanupAuditDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItem(item: CleanupItemEntity): Long
 
+    /** Batched insert avoiding per-item insert loops when aborting or recording batch outcomes. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertItems(items: List<CleanupItemEntity>): List<Long>
+
+    @Query("SELECT COUNT(*) FROM cleanup_runs")
+    suspend fun getRunsCount(): Int
+
+    @Query("SELECT * FROM cleanup_runs ORDER BY started_at_ms DESC, run_id DESC LIMIT :limit OFFSET :offset")
+    suspend fun getRunsPage(
+        limit: Int,
+        offset: Int,
+    ): List<CleanupRunEntity>
+
+    @Transaction
+    @Query("SELECT * FROM cleanup_runs ORDER BY started_at_ms DESC, run_id DESC LIMIT :limit OFFSET :offset")
+    suspend fun getRunsWithItemsPage(
+        limit: Int,
+        offset: Int,
+    ): List<CleanupRunWithItems>
+
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM cleanup_runs
+        WHERE started_at_ms < :beforeStartedAtMs
+        ORDER BY started_at_ms DESC, run_id DESC
+        LIMIT :limit
+        """,
+    )
+    suspend fun getRunsWithItemsBeforeCursor(
+        beforeStartedAtMs: Long,
+        limit: Int,
+    ): List<CleanupRunWithItems>
+
     @Transaction
     @Query("SELECT * FROM cleanup_runs ORDER BY started_at_ms DESC")
     fun observeRunsWithItems(): Flow<List<CleanupRunWithItems>>

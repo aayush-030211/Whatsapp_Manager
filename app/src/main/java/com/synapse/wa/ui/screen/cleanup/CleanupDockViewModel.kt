@@ -17,11 +17,16 @@ import com.synapse.wa.service.accessibility.CleanupOrchestrator
 import com.synapse.wa.service.accessibility.CleanupProgressState
 import com.synapse.wa.service.permission.PermissionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -36,6 +41,8 @@ data class CleanupDockUiState(
     val progress: CleanupProgressState? = null,
     val statusBanner: String? = null,
     val currentTimeMs: Long = 0L,
+    val searchQuery: String = "",
+    val isLoading: Boolean = false,
 ) {
     val canExecute: Boolean
         get() = selectedCount in 1..maxChatsPerRun && !isRunningCleanup && (isDryRun || isAccessibilityArmed)
@@ -54,11 +61,14 @@ sealed interface CleanupDockEvent {
 
     data class ConfirmHoldExecute(val origin: UiHoldGestureOrigin) : CleanupDockEvent
 
+    data class UpdateSearchQuery(val query: String) : CleanupDockEvent
+
     data object AbortActiveCleanup : CleanupDockEvent
 
     data object DismissBanner : CleanupDockEvent
 }
 
+@OptIn(FlowPreview::class)
 @HiltViewModel
 class CleanupDockViewModel
     @Inject
@@ -72,10 +82,55 @@ class CleanupDockViewModel
         private val timeProvider: TimeProvider,
     ) : ViewModel() {
         private val statusBanner = MutableStateFlow<String?>(null)
+        private val rawSearchQuery = MutableStateFlow("")
+        private val hasLoadedQueue = MutableStateFlow(false)
+        private val optimisticSelections = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
+
+        private val debouncedSearchQuery =
+            rawSearchQuery
+                .debounce(300L)
+                .distinctUntilChanged()
+
+        private val queueItemsFlow =
+            repository
+                .observeActiveQueue()
+                .onEach { hasLoadedQueue.value = true }
 
         val uiState: StateFlow<CleanupDockUiState> =
             combine(
-                repository.observeActiveQueue(),
+                combine(queueItemsFlow, optimisticSelections, debouncedSearchQuery, rawSearchQuery, hasLoadedQueue) {
+                        items,
+                        overrides,
+                        debouncedQuery,
+                        liveQuery,
+                        loaded,
+                    ->
+                    val mergedItems =
+                        if (overrides.isEmpty()) {
+                            items
+                        } else {
+                            items.map { item ->
+                                val override = overrides[item.id]
+                                if (override != null) {
+                                    item.copy(status = if (override) JunkStatus.SELECTED else JunkStatus.PENDING_REVIEW)
+                                } else {
+                                    item
+                                }
+                            }
+                        }
+                    val trimmed = debouncedQuery.trim()
+                    val filteredItems =
+                        if (trimmed.isEmpty()) {
+                            mergedItems
+                        } else {
+                            mergedItems.filter { item ->
+                                item.chatTitleSnapshot.contains(trimmed, ignoreCase = true) ||
+                                    item.matchedRuleLabel.contains(trimmed, ignoreCase = true) ||
+                                    item.sourcePackage.contains(trimmed, ignoreCase = true)
+                            }
+                        }
+                    Triple(filteredItems, mergedItems.count { it.status == JunkStatus.SELECTED }, liveQuery to !loaded)
+                },
                 preferencesDataStore.preferencesFlow,
                 permissionManager.snapshot,
                 executionBridge.isRunning,
@@ -83,7 +138,7 @@ class CleanupDockViewModel
                 statusBanner,
             ) { values ->
                 @Suppress("UNCHECKED_CAST")
-                val items = values[0] as List<JunkQueueEntity>
+                val filteredTriple = values[0] as Triple<List<JunkQueueEntity>, Int, Pair<String, Boolean>>
                 val prefs = values[1] as SynapsePreferences
                 val perms = values[2] as com.synapse.wa.service.permission.PermissionSnapshot
                 val running = values[3] as Boolean
@@ -91,8 +146,8 @@ class CleanupDockViewModel
                 val banner = values[5] as String?
 
                 CleanupDockUiState(
-                    queueItems = items,
-                    selectedCount = items.count { it.status == JunkStatus.SELECTED },
+                    queueItems = filteredTriple.first,
+                    selectedCount = filteredTriple.second,
                     maxChatsPerRun = prefs.maxChatsPerRun,
                     isDryRun = prefs.dryRunDefault,
                     isAccessibilityArmed = perms.hasAccessibilityEnabled,
@@ -100,11 +155,13 @@ class CleanupDockViewModel
                     progress = progress,
                     statusBanner = banner,
                     currentTimeMs = timeProvider.nowMs(),
+                    searchQuery = filteredTriple.third.first,
+                    isLoading = filteredTriple.third.second,
                 )
             }.stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000L),
-                initialValue = CleanupDockUiState(),
+                initialValue = CleanupDockUiState(isLoading = true),
             )
 
         fun onEvent(event: CleanupDockEvent) {
@@ -115,7 +172,13 @@ class CleanupDockViewModel
                         if (event.selected && state.selectedCount >= state.maxChatsPerRun) {
                             statusBanner.value = "LIMIT REACHED: MAX ${state.maxChatsPerRun} CHATS PER RUN"
                         } else {
-                            repository.setQueueItemSelected(event.id, event.selected)
+                            // Optimistic UI update with rollback on error
+                            optimisticSelections.update { it + (event.id to event.selected) }
+                            val result = runCatching { repository.setQueueItemSelected(event.id, event.selected) }
+                            optimisticSelections.update { it - event.id }
+                            if (result.isFailure) {
+                                statusBanner.value = "SELECTION FAILED — ROLLED BACK"
+                            }
                         }
                     }
                 }
@@ -147,6 +210,7 @@ class CleanupDockViewModel
                     }
                 }
                 is CleanupDockEvent.ConfirmHoldExecute -> executeWithHoldOrigin(event.origin)
+                is CleanupDockEvent.UpdateSearchQuery -> rawSearchQuery.value = event.query
                 CleanupDockEvent.AbortActiveCleanup -> executionBridge.requestAbort("DOCK_ABORT_BUTTON")
                 CleanupDockEvent.DismissBanner -> statusBanner.value = null
             }

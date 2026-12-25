@@ -11,14 +11,19 @@ import com.synapse.wa.data.repository.SynapseRepository
 import com.synapse.wa.data.storage.StorageSorter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 
 data class GroupFilesUiState(
@@ -29,6 +34,8 @@ data class GroupFilesUiState(
     val moveModeEnabled: Boolean = false,
     val showMoveWarningDialog: Boolean = false,
     val statusMessage: String? = null,
+    val searchQuery: String = "",
+    val isLoading: Boolean = false,
 )
 
 sealed interface GroupFilesEvent {
@@ -37,6 +44,8 @@ sealed interface GroupFilesEvent {
     data class ReassignFile(val fileId: Long, val targetGroup: ChatEntity) : GroupFilesEvent
 
     data class RequestMoveModeChange(val enable: Boolean) : GroupFilesEvent
+
+    data class UpdateSearchQuery(val query: String) : GroupFilesEvent
 
     data object ConfirmEnableMoveMode : GroupFilesEvent
 
@@ -47,7 +56,7 @@ sealed interface GroupFilesEvent {
     data object ClearStatus : GroupFilesEvent
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 class GroupFilesViewModel
     @Inject
@@ -59,6 +68,18 @@ class GroupFilesViewModel
         private val selectedFolder = MutableStateFlow<String?>(null)
         private val showMoveWarning = MutableStateFlow(false)
         private val statusMessage = MutableStateFlow<String?>(null)
+        private val rawSearchQuery = MutableStateFlow("")
+        private val hasLoadedFolders = MutableStateFlow(false)
+
+        private val debouncedSearchQuery =
+            rawSearchQuery
+                .debounce(300L)
+                .distinctUntilChanged()
+
+        private val foldersFlow =
+            repository
+                .observeFolderSummaries()
+                .onEach { hasLoadedFolders.value = true }
 
         private val folderFilesFlow =
             selectedFolder.flatMapLatest { folder ->
@@ -67,40 +88,67 @@ class GroupFilesViewModel
 
         val uiState: StateFlow<GroupFilesUiState> =
             combine(
-                repository.observeFolderSummaries(),
-                selectedFolder,
-                folderFilesFlow,
+                combine(foldersFlow, selectedFolder, folderFilesFlow, debouncedSearchQuery, rawSearchQuery) {
+                        folders,
+                        folder,
+                        files,
+                        debouncedQuery,
+                        liveQuery,
+                    ->
+                    val trimmed = debouncedQuery.trim()
+                    val filteredFolders =
+                        if (trimmed.isEmpty()) {
+                            folders
+                        } else {
+                            folders.filter {
+                                it.assignedGroupTitle.contains(trimmed, ignoreCase = true) ||
+                                    it.sanitizedFolderName.contains(trimmed, ignoreCase = true)
+                            }
+                        }
+                    val filteredFiles =
+                        if (trimmed.isEmpty()) {
+                            files
+                        } else {
+                            files.filter { file ->
+                                File(file.sourcePath).name.contains(trimmed, ignoreCase = true) ||
+                                    file.mediaType.name.contains(trimmed, ignoreCase = true) ||
+                                    file.attributionReason.contains(trimmed, ignoreCase = true)
+                            }
+                        }
+                    Triple(filteredFolders to filteredFiles, folder, liveQuery)
+                },
                 repository.observeKnownGroups(),
                 preferencesDataStore.preferencesFlow,
                 showMoveWarning,
                 statusMessage,
+                hasLoadedFolders,
             ) { values ->
                 @Suppress("UNCHECKED_CAST")
-                val folders = values[0] as List<GroupFolderSummary>
-                val folder = values[1] as String?
+                val searchBundle =
+                    values[0] as Triple<Pair<List<GroupFolderSummary>, List<SortedFileEntity>>, String?, String>
 
                 @Suppress("UNCHECKED_CAST")
-                val files = values[2] as List<SortedFileEntity>
-
-                @Suppress("UNCHECKED_CAST")
-                val groups = values[3] as List<ChatEntity>
-                val prefs = values[4] as com.synapse.wa.data.prefs.SynapsePreferences
-                val showWarn = values[5] as Boolean
-                val msg = values[6] as String?
+                val groups = values[1] as List<ChatEntity>
+                val prefs = values[2] as com.synapse.wa.data.prefs.SynapsePreferences
+                val showWarn = values[3] as Boolean
+                val msg = values[4] as String?
+                val loaded = values[5] as Boolean
 
                 GroupFilesUiState(
-                    folders = folders,
-                    selectedFolder = folder,
-                    folderFiles = files,
+                    folders = searchBundle.first.first,
+                    selectedFolder = searchBundle.second,
+                    folderFiles = searchBundle.first.second,
                     knownGroups = groups,
                     moveModeEnabled = prefs.moveModeEnabled,
                     showMoveWarningDialog = showWarn,
                     statusMessage = msg,
+                    searchQuery = searchBundle.third,
+                    isLoading = !loaded,
                 )
             }.stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000L),
-                initialValue = GroupFilesUiState(),
+                initialValue = GroupFilesUiState(isLoading = true),
             )
 
         fun onEvent(event: GroupFilesEvent) {
@@ -121,6 +169,7 @@ class GroupFilesViewModel
                         viewModelScope.launch { preferencesDataStore.setMoveModeEnabled(false) }
                     }
                 }
+                is GroupFilesEvent.UpdateSearchQuery -> rawSearchQuery.value = event.query
                 GroupFilesEvent.ConfirmEnableMoveMode -> {
                     showMoveWarning.value = false
                     viewModelScope.launch {

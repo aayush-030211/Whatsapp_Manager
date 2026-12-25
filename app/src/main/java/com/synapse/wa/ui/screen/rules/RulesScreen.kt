@@ -3,9 +3,11 @@ package com.synapse.wa.ui.screen.rules
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,6 +38,8 @@ import com.synapse.wa.data.db.TtlRuleEntity
 import com.synapse.wa.data.db.TtlTargetType
 import com.synapse.wa.ui.components.DarkGlassButton
 import com.synapse.wa.ui.components.LightSwitchToggle
+import com.synapse.wa.ui.components.MonochromeEmptyState
+import com.synapse.wa.ui.components.MonochromeSkeletonList
 import com.synapse.wa.ui.components.SpinningBorderButton
 import com.synapse.wa.ui.theme.SynapseColors
 import com.synapse.wa.ui.theme.SynapseCornerRadius
@@ -92,22 +96,75 @@ fun RulesScreen(
         }
 
         if (selectedTab == 0) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            SpamRulesTabContent(
+                state = state,
+                onEvent = onEvent,
+                onAddRuleClick = { showAddRuleDialog = true },
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            TtlAndAllowlistTabContent(
+                state = state,
+                onEvent = onEvent,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+
+    if (showAddRuleDialog) {
+        AddCustomRuleDialog(
+            onDismiss = { showAddRuleDialog = false },
+            onConfirm = { name, pattern, isRegex ->
+                onEvent(RulesEvent.AddCustomSpamRule(name, pattern, isRegex, 0.70f))
+                showAddRuleDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun SpamRulesTabContent(
+    state: RulesUiState,
+    onEvent: (RulesEvent) -> Unit,
+    onAddRuleClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "UNKNOWN LINK WEIGHT: ${"%.2f".format(state.unknownSenderLinkWeight)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = SynapseColors.SilverLabel,
+            )
+            DarkGlassButton(
+                text = "+ ADD RULE",
+                onClick = onAddRuleClick,
+            )
+        }
+
+        if (state.isLoading) {
+            MonochromeSkeletonList(
+                itemCount = 4,
+                itemMinHeight = 88.dp,
+                modifier = Modifier.weight(1f),
+            )
+        } else if (state.spamRules.isEmpty()) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = "UNKNOWN LINK WEIGHT: ${"%.2f".format(state.unknownSenderLinkWeight)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = SynapseColors.SilverLabel,
-                )
-                DarkGlassButton(
-                    text = "+ ADD RULE",
-                    onClick = { showAddRuleDialog = true },
+                MonochromeEmptyState(
+                    title = "NO SPAM RULES",
+                    message = "Create a keyword or regex rule to start flagging junk chats locally.",
+                    ctaLabel = "+ ADD RULE",
+                    onCtaClick = onAddRuleClick,
                 )
             }
-
+        } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -120,13 +177,30 @@ fun RulesScreen(
                     )
                 }
             }
-        } else {
-            SpinningBorderButton(
-                text = stringResource(R.string.action_evaluate_ttl),
-                onClick = { onEvent(RulesEvent.EvaluateTtlNow) },
-                modifier = Modifier.fillMaxWidth(),
-            )
+        }
+    }
+}
 
+@Composable
+private fun TtlAndAllowlistTabContent(
+    state: RulesUiState,
+    onEvent: (RulesEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SpinningBorderButton(
+            text = stringResource(R.string.action_evaluate_ttl),
+            onClick = { onEvent(RulesEvent.EvaluateTtlNow) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        if (state.isLoading) {
+            MonochromeSkeletonList(
+                itemCount = 3,
+                itemMinHeight = 96.dp,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -139,7 +213,7 @@ fun RulesScreen(
                         },
                     )
                 }
-                item {
+                item(key = "allowlist_header") {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "ALLOWLISTED CHATS (${state.allowlistedChats.size})",
@@ -151,7 +225,7 @@ fun RulesScreen(
                     Surface(
                         color = SynapseColors.CarbonSurface,
                         border = BorderStroke(1.dp, SynapseColors.GraphiteBorder),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
@@ -173,16 +247,6 @@ fun RulesScreen(
                 }
             }
         }
-    }
-
-    if (showAddRuleDialog) {
-        AddCustomRuleDialog(
-            onDismiss = { showAddRuleDialog = false },
-            onConfirm = { name, pattern, isRegex ->
-                onEvent(RulesEvent.AddCustomSpamRule(name, pattern, isRegex, 0.70f))
-                showAddRuleDialog = false
-            },
-        )
     }
 }
 
@@ -219,7 +283,7 @@ private fun SpamRuleCard(
         color = SynapseColors.CarbonSurface,
         border = BorderStroke(1.dp, SynapseColors.GraphiteBorder),
         shape = RoundedCornerShape(SynapseCornerRadius.TacticalCard),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 88.dp),
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
@@ -270,7 +334,7 @@ private fun TtlRuleCard(
         color = SynapseColors.CarbonSurface,
         border = BorderStroke(1.dp, SynapseColors.GraphiteBorder),
         shape = RoundedCornerShape(SynapseCornerRadius.TacticalCard),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 96.dp),
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(

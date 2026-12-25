@@ -2,7 +2,7 @@ package com.synapse.wa.ui.screen.dashboard
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +40,7 @@ import com.synapse.wa.ui.components.DarkGlassButton
 import com.synapse.wa.ui.components.DotBorderButton
 import com.synapse.wa.ui.components.DotMatrixMetricTile
 import com.synapse.wa.ui.components.QuadrixStatusGrid
+import com.synapse.wa.ui.components.SYNAPSE_EXPANDED_WIDTH_BREAKPOINT
 import com.synapse.wa.ui.components.SlidingTextButton
 import com.synapse.wa.ui.components.SpinningBorderButton
 import com.synapse.wa.ui.components.TerminalBootLog
@@ -63,7 +64,10 @@ fun DashboardScreen(
 ) {
     var touchOrigin by remember { mutableStateOf<Offset?>(null) }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isExpanded = maxWidth >= SYNAPSE_EXPANDED_WIDTH_BREAKPOINT
+        val horizontalPadding = if (isExpanded) 28.dp else 16.dp
+
         DotLatticeBackground(
             touchOrigin = touchOrigin,
             onTouchPoint = { touchOrigin = it },
@@ -74,7 +78,7 @@ fun DashboardScreen(
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .padding(horizontal = horizontalPadding, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             HeaderStatusBlock(
@@ -83,29 +87,59 @@ fun DashboardScreen(
                 onOpenOnboarding = onNavigateOnboarding,
             )
 
-            // Strictly 3 dashboard metrics per specification
-            DotMatrixMetricTile(
-                title = stringResource(R.string.metric_storage_saved),
-                numericValue = state.storageSavedBytes,
-                formattedDisplay = formatBytes(state.storageSavedBytes),
-                subtitle =
-                    stringResource(
-                        R.string.metric_storage_breakdown_fmt,
-                        formatBytes(state.dedupedBytes),
-                        formatBytes(state.freedBytes),
-                    ),
-                modifier = Modifier.semantics { testTag = "metric_storage_saved" },
-                onClick = onNavigateFiles,
-            )
+            // Strictly 3 dashboard metrics per specification; responsive 2-col row on expanded widths
+            if (isExpanded) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    DotMatrixMetricTile(
+                        title = stringResource(R.string.metric_storage_saved),
+                        numericValue = state.storageSavedBytes,
+                        formattedDisplay = formatBytes(state.storageSavedBytes),
+                        subtitle =
+                            stringResource(
+                                R.string.metric_storage_breakdown_fmt,
+                                formatBytes(state.dedupedBytes),
+                                formatBytes(state.freedBytes),
+                            ),
+                        modifier = Modifier.weight(1f).semantics { testTag = "metric_storage_saved" },
+                        onClick = onNavigateFiles,
+                    )
 
-            DotMatrixMetricTile(
-                title = stringResource(R.string.metric_ads_flagged),
-                numericValue = state.adsFlaggedCount.toLong(),
-                formattedDisplay = state.adsFlaggedCount.toString(),
-                subtitle = "RULE ENGINE // METADATA ONLY",
-                modifier = Modifier.semantics { testTag = "metric_ads_flagged" },
-                onClick = onNavigateCleanup,
-            )
+                    DotMatrixMetricTile(
+                        title = stringResource(R.string.metric_ads_flagged),
+                        numericValue = state.adsFlaggedCount.toLong(),
+                        formattedDisplay = state.adsFlaggedCount.toString(),
+                        subtitle = "RULE ENGINE // METADATA ONLY",
+                        modifier = Modifier.weight(1f).semantics { testTag = "metric_ads_flagged" },
+                        onClick = onNavigateCleanup,
+                    )
+                }
+            } else {
+                DotMatrixMetricTile(
+                    title = stringResource(R.string.metric_storage_saved),
+                    numericValue = state.storageSavedBytes,
+                    formattedDisplay = formatBytes(state.storageSavedBytes),
+                    subtitle =
+                        stringResource(
+                            R.string.metric_storage_breakdown_fmt,
+                            formatBytes(state.dedupedBytes),
+                            formatBytes(state.freedBytes),
+                        ),
+                    modifier = Modifier.semantics { testTag = "metric_storage_saved" },
+                    onClick = onNavigateFiles,
+                )
+
+                DotMatrixMetricTile(
+                    title = stringResource(R.string.metric_ads_flagged),
+                    numericValue = state.adsFlaggedCount.toLong(),
+                    formattedDisplay = state.adsFlaggedCount.toString(),
+                    subtitle = "RULE ENGINE // METADATA ONLY",
+                    modifier = Modifier.semantics { testTag = "metric_ads_flagged" },
+                    onClick = onNavigateCleanup,
+                )
+            }
 
             DotMatrixMetricTile(
                 title = stringResource(R.string.metric_pending_deletion),

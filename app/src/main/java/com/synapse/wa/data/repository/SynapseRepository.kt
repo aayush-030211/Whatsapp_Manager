@@ -6,10 +6,14 @@ import com.synapse.wa.data.db.ChatDao
 import com.synapse.wa.data.db.ChatEntity
 import com.synapse.wa.data.db.CleanupAuditDao
 import com.synapse.wa.data.db.CleanupRunWithItems
+import com.synapse.wa.data.db.CursorPageRequest
+import com.synapse.wa.data.db.CursorPageResult
 import com.synapse.wa.data.db.GroupFolderSummary
 import com.synapse.wa.data.db.JunkQueueDao
 import com.synapse.wa.data.db.JunkQueueEntity
 import com.synapse.wa.data.db.JunkStatus
+import com.synapse.wa.data.db.PageRequest
+import com.synapse.wa.data.db.PageResult
 import com.synapse.wa.data.db.RulesDao
 import com.synapse.wa.data.db.SortedFileDao
 import com.synapse.wa.data.db.SortedFileEntity
@@ -26,6 +30,7 @@ import javax.inject.Singleton
 
 /** Unified dashboard & queue metrics repository. */
 @Singleton
+@Suppress("TooManyFunctions")
 class SynapseRepository
     @Inject
     constructor(
@@ -60,6 +65,115 @@ class SynapseRepository
         fun observeTtlRules(): Flow<List<TtlRuleEntity>> = rulesDao.observeTtlRules()
 
         fun observeCleanupRuns(): Flow<List<CleanupRunWithItems>> = cleanupAuditDao.observeRunsWithItems()
+
+        /** Returns a bounded LIMIT/OFFSET page of chats ordered by most recent activity. */
+        suspend fun getChatsPage(request: PageRequest = PageRequest()): PageResult<ChatEntity> =
+            withContext(dispatchers.io) {
+                val total = chatDao.getCount()
+                val items = chatDao.getPage(request.safeLimit, request.safeOffset)
+                PageResult(
+                    items = items,
+                    offset = request.safeOffset,
+                    limit = request.safeLimit,
+                    totalCount = total,
+                    hasMore = request.safeOffset + items.size < total,
+                )
+            }
+
+        /** Returns a bounded LIMIT/OFFSET page of sorted files, optionally scoped to [folderName]. */
+        suspend fun getSortedFilesPage(
+            request: PageRequest = PageRequest(),
+            folderName: String? = null,
+        ): PageResult<SortedFileEntity> =
+            withContext(dispatchers.io) {
+                val total =
+                    if (folderName == null) sortedFileDao.getCount() else sortedFileDao.getCountInFolder(folderName)
+                val items =
+                    if (folderName == null) {
+                        sortedFileDao.getPage(request.safeLimit, request.safeOffset)
+                    } else {
+                        sortedFileDao.getFolderPage(folderName, request.safeLimit, request.safeOffset)
+                    }
+                PageResult(
+                    items = items,
+                    offset = request.safeOffset,
+                    limit = request.safeLimit,
+                    totalCount = total,
+                    hasMore = request.safeOffset + items.size < total,
+                )
+            }
+
+        /** Returns a cursor-paginated slice of sorted files ordered by descending `sortedAtMs`. */
+        suspend fun getSortedFilesCursorPage(
+            request: CursorPageRequest = CursorPageRequest(),
+        ): CursorPageResult<SortedFileEntity> =
+            withContext(dispatchers.io) {
+                val fetchLimit = request.safeLimit + 1
+                val cursor = request.cursorMs
+                val rows =
+                    if (cursor == null) {
+                        sortedFileDao.getPage(fetchLimit, 0)
+                    } else {
+                        sortedFileDao.getPageBeforeCursor(cursor, fetchLimit)
+                    }
+                val hasMore = rows.size > request.safeLimit
+                val pageItems = if (hasMore) rows.take(request.safeLimit) else rows
+                CursorPageResult(
+                    items = pageItems,
+                    nextCursorMs = if (hasMore) pageItems.lastOrNull()?.sortedAtMs else null,
+                    hasMore = hasMore,
+                )
+            }
+
+        /** Returns a bounded LIMIT/OFFSET page of active (`PENDING`/`SELECTED`) junk queue items. */
+        suspend fun getActiveJunkQueuePage(request: PageRequest = PageRequest()): PageResult<JunkQueueEntity> =
+            withContext(dispatchers.io) {
+                val total = junkQueueDao.getActiveCount()
+                val items = junkQueueDao.getActivePage(request.safeLimit, request.safeOffset)
+                PageResult(
+                    items = items,
+                    offset = request.safeOffset,
+                    limit = request.safeLimit,
+                    totalCount = total,
+                    hasMore = request.safeOffset + items.size < total,
+                )
+            }
+
+        /** Returns a bounded LIMIT/OFFSET page of cleanup audit runs with their items. */
+        suspend fun getCleanupRunsPage(request: PageRequest = PageRequest()): PageResult<CleanupRunWithItems> =
+            withContext(dispatchers.io) {
+                val total = cleanupAuditDao.getRunsCount()
+                val items = cleanupAuditDao.getRunsWithItemsPage(request.safeLimit, request.safeOffset)
+                PageResult(
+                    items = items,
+                    offset = request.safeOffset,
+                    limit = request.safeLimit,
+                    totalCount = total,
+                    hasMore = request.safeOffset + items.size < total,
+                )
+            }
+
+        /** Returns a cursor-paginated slice of cleanup audit runs ordered by descending `startedAtMs`. */
+        suspend fun getCleanupRunsCursorPage(
+            request: CursorPageRequest = CursorPageRequest(),
+        ): CursorPageResult<CleanupRunWithItems> =
+            withContext(dispatchers.io) {
+                val fetchLimit = request.safeLimit + 1
+                val cursor = request.cursorMs
+                val rows =
+                    if (cursor == null) {
+                        cleanupAuditDao.getRunsWithItemsPage(fetchLimit, 0)
+                    } else {
+                        cleanupAuditDao.getRunsWithItemsBeforeCursor(cursor, fetchLimit)
+                    }
+                val hasMore = rows.size > request.safeLimit
+                val pageItems = if (hasMore) rows.take(request.safeLimit) else rows
+                CursorPageResult(
+                    items = pageItems,
+                    nextCursorMs = if (hasMore) pageItems.lastOrNull()?.run?.startedAtMs else null,
+                    hasMore = hasMore,
+                )
+            }
 
         suspend fun ensureDefaultRulesSeeded() =
             withContext(dispatchers.io) {

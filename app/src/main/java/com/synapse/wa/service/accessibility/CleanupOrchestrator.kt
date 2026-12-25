@@ -291,8 +291,8 @@ class CleanupOrchestrator
             if (remaining.isEmpty()) return
             val nowMs = timeProvider.nowMs()
             junkQueueDao.updateStatusBatch(remaining.map { it.id }, JunkStatus.PENDING, nowMs)
-            for (item in remaining) {
-                cleanupAuditDao.insertItem(
+            cleanupAuditDao.insertItems(
+                remaining.map { item ->
                     CleanupItemEntity(
                         runId = runId,
                         queueItemId = item.id,
@@ -304,8 +304,8 @@ class CleanupOrchestrator
                         failureReason = "RUN_ABORTED_LEFT_PENDING",
                         attemptedAtMs = nowMs,
                         durationMs = 0L,
-                    ),
-                )
-            }
+                    )
+                },
+            )
         }
     }

@@ -167,28 +167,36 @@ class SynapsePreferencesDataStore private constructor(
     suspend fun migrateLocalSaltToV2(): String? {
         val raw = context.synapseDataStore.data.first()[Keys.LOCAL_HASH_SALT] ?: return null
 
-        val plain = if (raw.startsWith(ENVELOPE_V2_PREFIX)) {
-            // Already sealed under Envelope v2. Attempt to unseal with current key material;
-            // if unsealing fails (e.g. sealed with a DEK from a previous interrupted migration),
-            // keep the raw sealed value so the caller can decide how to handle it.
-            val km = keyManager ?: return raw
-            val blob =
-                runCatching { Base64.getDecoder().decode(raw.removePrefix(ENVELOPE_V2_PREFIX)) }
-                    .getOrElse { return raw }
-            when (val res = km.unsealPreferenceValue(PREF_KEY_LOCAL_SALT, blob)) {
-                is CryptoResult.Success -> {
-                    val plainBytes = res.value
-                    try { String(plainBytes, StandardCharsets.UTF_8) } finally { plainBytes.fill(0) }
+        val plain =
+            if (raw.startsWith(ENVELOPE_V2_PREFIX)) {
+                // Already sealed under Envelope v2. Attempt to unseal with current key material;
+                // if unsealing fails (e.g. sealed with a DEK from a previous interrupted migration),
+                // keep the raw sealed value so the caller can decide how to handle it.
+                val km = keyManager ?: return raw
+                val blob =
+                    runCatching { Base64.getDecoder().decode(raw.removePrefix(ENVELOPE_V2_PREFIX)) }
+                        .getOrElse { return raw }
+                when (val res = km.unsealPreferenceValue(PREF_KEY_LOCAL_SALT, blob)) {
+                    is CryptoResult.Success -> {
+                        val plainBytes = res.value
+                        try {
+                            String(plainBytes, StandardCharsets.UTF_8)
+                        } finally {
+                            plainBytes.fill(0)
+                        }
+                    }
+                    is CryptoResult.Failure -> {
+                        Timber.w(
+                            "Cannot unseal pre-sealed local_hash_salt (%s); keeping sealed value as-is",
+                            res.error,
+                        )
+                        raw
+                    }
                 }
-                is CryptoResult.Failure -> {
-                    Timber.w("Cannot unseal pre-sealed local_hash_salt (%s); keeping sealed value as-is", res.error)
-                    raw
-                }
+            } else {
+                // Legacy plaintext v1 salt — no unsealing needed.
+                raw
             }
-        } else {
-            // Legacy plaintext v1 salt — no unsealing needed.
-            raw
-        }
 
         if (!raw.startsWith(ENVELOPE_V2_PREFIX) && keyManager != null) {
             val sealed = sealSaltIfPossible(plain)

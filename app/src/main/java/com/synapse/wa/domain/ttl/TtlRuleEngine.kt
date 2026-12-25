@@ -60,10 +60,22 @@ class TtlRuleEngine
                     excludeAllowlisted = rule.excludeAllowlisted,
                     excludePinned = rule.excludePinned,
                 )
+            val eligibleChats = staleChats.filter { it.lastActiveAtMs <= nowMs }
+            val activeByChatKey =
+                if (rule.targetType == TtlTargetType.PROMO_FLAGGED && eligibleChats.isNotEmpty()) {
+                    eligibleChats
+                        .map { it.chatKey }
+                        .distinct()
+                        .chunked(SQLITE_BATCH_SIZE)
+                        .flatMap { junkQueueDao.findActiveByChatKeys(it) }
+                        .associateBy { it.chatKey }
+                } else {
+                    emptyMap()
+                }
             var added = 0
-            for (chat in staleChats) {
+            for (chat in eligibleChats) {
                 // Guard against manual clock rollbacks where lastActiveAtMs > nowMs
-                if (chat.lastActiveAtMs <= nowMs && tryQueueChatForRule(rule, chat, nowMs)) {
+                if (tryQueueChatForRule(rule, chat, nowMs, activeByChatKey[chat.chatKey])) {
                     added++
                 }
             }
@@ -74,6 +86,7 @@ class TtlRuleEngine
             rule: com.synapse.wa.data.db.TtlRuleEntity,
             chat: com.synapse.wa.data.db.ChatEntity,
             nowMs: Long,
+            existingActive: JunkQueueEntity?,
         ): Boolean {
             val triggerSource: TriggerSource
             val priorityScore: Float
@@ -83,9 +96,9 @@ class TtlRuleEngine
                     priorityScore = TTL_DEFAULT_PRIORITY_SCORE
                 }
                 TtlTargetType.PROMO_FLAGGED -> {
-                    val existing = junkQueueDao.findActiveByChatKey(chat.chatKey)
-                    val skipExistingSpam = existing != null && existing.triggerSource == TriggerSource.SPAM_CLASSIFIER
-                    if (skipExistingSpam || existing != null || !chat.normalizedTitle.looksPromotionalHeader()) {
+                    val skipExistingSpam =
+                        existingActive != null && existingActive.triggerSource == TriggerSource.SPAM_CLASSIFIER
+                    if (skipExistingSpam || existingActive != null || !chat.normalizedTitle.looksPromotionalHeader()) {
                         return false
                     }
                     triggerSource = TriggerSource.TTL_PROMO
@@ -115,6 +128,7 @@ class TtlRuleEngine
         companion object {
             private const val TTL_DEFAULT_PRIORITY_SCORE = 0.50f
             private const val TTL_PROMO_PRIORITY_SCORE = 0.70f
+            private const val SQLITE_BATCH_SIZE = 900
             private val PROMO_TITLE_REGEX =
                 Regex(
                     """\b(promo|offers|deals|store|mart|shop|official|alerts|updates)\b""",
