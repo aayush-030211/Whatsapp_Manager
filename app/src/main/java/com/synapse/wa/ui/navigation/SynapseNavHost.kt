@@ -57,6 +57,18 @@ object SynapseRoutes {
     const val CRYPTO_STATUS = "crypto"
 }
 
+private val SYNAPSE_TOP_TABS =
+    listOf(
+        SynapseRoutes.DASHBOARD to "DASH",
+        SynapseRoutes.BRAIN to "BRAIN",
+        SynapseRoutes.CLEANUP to "DOCK",
+        SynapseRoutes.RULES to "RULES",
+        SynapseRoutes.FILES to "FILES",
+        SynapseRoutes.STYLE_TWIN to "TWIN",
+        SynapseRoutes.CRYPTO_STATUS to "CRYPTO",
+        SynapseRoutes.RUN_LOG to "LOGS",
+    )
+
 @Composable
 fun SynapseAppShell(openStyleTwin: Boolean = false) {
     val reducedMotion = LocalReducedMotion.current
@@ -64,24 +76,12 @@ fun SynapseAppShell(openStyleTwin: Boolean = false) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: SynapseRoutes.DASHBOARD
 
-    val topTabs =
-        listOf(
-            SynapseRoutes.DASHBOARD to "DASH",
-            SynapseRoutes.BRAIN to "BRAIN",
-            SynapseRoutes.CLEANUP to "DOCK",
-            SynapseRoutes.RULES to "RULES",
-            SynapseRoutes.FILES to "FILES",
-            SynapseRoutes.STYLE_TWIN to "TWIN",
-            SynapseRoutes.CRYPTO_STATUS to "CRYPTO",
-            SynapseRoutes.RUN_LOG to "LOGS",
-        )
-
     Scaffold(
         containerColor = SynapseColors.PitchBlack,
         topBar = {
             TopUtilityStrip(
                 currentRoute = currentRoute,
-                items = topTabs,
+                items = SYNAPSE_TOP_TABS,
                 onNavigate = { target ->
                     navController.navigate(target) {
                         launchSingleTop = true
