@@ -253,7 +253,19 @@ class CleanupDockViewModel
                 when (val execResult = cleanupOrchestrator.execute(token)) {
                     is AppResult.Success -> {
                         val s = execResult.value
-                        statusBanner.value = "RUN ${s.status.name}: OK=${s.deletedCount} FAIL=${s.failedCount}"
+                        val detail =
+                            when {
+                                s.abortReason != null -> " · ${s.abortReason}"
+                                s.isDryRun -> " (Safe preview — turn off to delete in WhatsApp)"
+                                s.failedCount > 0 -> " · Check exact WhatsApp chat name & Accessibility"
+                                else -> ""
+                            }
+                        statusBanner.value =
+                            if (s.isDryRun) {
+                                "Preview done: ${s.deletedCount} matched, ${s.failedCount} missed$detail"
+                            } else {
+                                "${s.status.name}: ${s.deletedCount} deleted, ${s.failedCount} failed$detail"
+                            }
                     }
                     is AppResult.Failure -> {
                         statusBanner.value = execResult.error.message

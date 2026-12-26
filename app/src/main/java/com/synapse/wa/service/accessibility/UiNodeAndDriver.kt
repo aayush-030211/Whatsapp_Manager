@@ -27,6 +27,8 @@ interface UiNode {
 
     fun scrollForward(): Boolean
 
+    fun scrollBackward(): Boolean = false
+
     fun setText(text: String): Boolean = false
 }
 
@@ -65,6 +67,8 @@ class AndroidUiNode(
             ?.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK) ?: false
 
     override fun scrollForward(): Boolean = node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+
+    override fun scrollBackward(): Boolean = node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
 
     override fun setText(text: String): Boolean {
         val args =

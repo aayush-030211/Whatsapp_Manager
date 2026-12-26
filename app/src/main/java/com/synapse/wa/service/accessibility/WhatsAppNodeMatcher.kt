@@ -58,13 +58,13 @@ internal object WhatsAppNodeMatcher {
         normalizedTarget: String,
     ): ResolvedNode? {
         val titleById = findFirstNode(row) { it.viewIdResourceName in WhatsAppSelectorRegistry.chatRowTitleIds }
-        if (titleById != null && normalizeTitle(titleById.text.orEmpty()) == normalizedTarget) {
+        if (titleById != null && matchesNormalizedTitle(titleById.text.orEmpty(), normalizedTarget)) {
             return ResolvedNode(row, SelectorTier.VIEW_ID)
         }
         val anyTextMatch =
             findFirstNode(row) {
                 val txt = it.text?.toString().orEmpty()
-                txt.isNotBlank() && normalizeTitle(txt) == normalizedTarget
+                txt.isNotBlank() && matchesNormalizedTitle(txt, normalizedTarget)
             }
         return if (anyTextMatch != null) {
             val tier =
@@ -78,6 +78,14 @@ internal object WhatsAppNodeMatcher {
             null
         }
     }
+
+    fun findChatsTabNode(root: UiNode): UiNode? =
+        findFirstNode(root) { it.viewIdResourceName in WhatsAppSelectorRegistry.chatsTabIds && it.isClickable }
+            ?: findFirstNode(root) { node ->
+                val txt = normalizeTitle(node.text.orEmpty())
+                val desc = normalizeTitle(node.contentDescription.orEmpty())
+                (txt == "chats" || desc == "chats") && node.isClickable
+            }
 
     fun countVisibleTitleMatches(
         root: UiNode,
@@ -207,11 +215,26 @@ internal object WhatsAppNodeMatcher {
     fun extractVisibleTexts(root: UiNode): List<String> =
         collectAllNodes(root) { !it.text.isNullOrBlank() }.mapNotNull { it.text?.trim() }
 
+    private fun matchesNormalizedTitle(
+        candidateRaw: String,
+        normalizedTarget: String,
+    ): Boolean {
+        val candidate = normalizeTitle(candidateRaw)
+        if (candidate == normalizedTarget) return true
+        val strippedCandidate = candidate.removePrefix("~").trim()
+        val strippedTarget = normalizedTarget.removePrefix("~").trim()
+        return strippedCandidate.isNotEmpty() && strippedCandidate == strippedTarget
+    }
+
     fun normalizeTitle(raw: String): String =
-        Normalizer.normalize(
-            raw.trim(),
-            Normalizer.Form.NFC,
-        ).lowercase()
+        Normalizer.normalize(raw, Normalizer.Form.NFC)
+            .replace(INVISIBLE_FORMAT_REGEX, "")
+            .replace(MULTI_SPACE_REGEX, " ")
+            .trim()
+            .lowercase()
+
+    private val INVISIBLE_FORMAT_REGEX = Regex("""[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]""")
+    private val MULTI_SPACE_REGEX = Regex("""\s+""")
 
     fun maxTier(
         a: SelectorTier,

@@ -160,7 +160,7 @@ class WhatsAppUiAutomator
             if (opened !is DeleteActionStep.DialogReady) {
                 return mapFailedOrAbortedActionStep(item, opened, startedMs)
             }
-            val rootDialog = validateDeleteConfirmDialog(driver, strings)
+            val rootDialog = waitForDeleteConfirmDialog(driver, targetPkg, strings)
             if (rootDialog !is DialogWindowResult.Ready) {
                 return (rootDialog as DialogWindowResult.Aborted).abort
             }
@@ -196,28 +196,39 @@ class WhatsAppUiAutomator
                 is DeleteActionStep.DialogReady -> error("Unreachable ready step")
             }
 
-        private fun validateDeleteConfirmDialog(
+        private suspend fun waitForDeleteConfirmDialog(
             driver: AccessibilityDriver,
+            targetPkg: String,
             strings: WhatsAppStringsMap.LocaleStrings,
         ): DialogWindowResult {
-            val rootDialog =
-                driver.rootNode()
-                    ?: return DialogWindowResult.Aborted(
-                        ChatAutomationResult.RunAborted(
-                            CleanupRunStatus.ABORTED_UNEXPECTED_SCREEN,
-                            "Lost window on dialog",
-                        ),
-                    )
-            if (!WhatsAppNodeMatcher.isDeleteConfirmDialog(rootDialog, strings)) {
-                driver.performGlobalBack()
+            repeat(MAX_DIALOG_WAIT_STEPS) { attempt ->
+                checkInterrupts(driver, targetPkg, checkForeground = true)?.let {
+                    return DialogWindowResult.Aborted(it)
+                }
+                val rootDialog = driver.rootNode()
+                if (rootDialog != null && WhatsAppNodeMatcher.isDeleteConfirmDialog(rootDialog, strings)) {
+                    return DialogWindowResult.Ready(rootDialog)
+                }
+                if (attempt < MAX_DIALOG_WAIT_STEPS - 1) {
+                    driver.awaitWindowUpdate(WINDOW_EVENT_TIMEOUT_MS)
+                }
+            }
+            val lastRoot = driver.rootNode()
+            if (lastRoot == null) {
                 return DialogWindowResult.Aborted(
                     ChatAutomationResult.RunAborted(
                         CleanupRunStatus.ABORTED_UNEXPECTED_SCREEN,
-                        "Expected delete confirmation dialog not displayed",
+                        "Lost window on dialog",
                     ),
                 )
             }
-            return DialogWindowResult.Ready(rootDialog)
+            driver.performGlobalBack()
+            return DialogWindowResult.Aborted(
+                ChatAutomationResult.RunAborted(
+                    CleanupRunStatus.ABORTED_UNEXPECTED_SCREEN,
+                    "Expected delete confirmation dialog not displayed",
+                ),
+            )
         }
 
         private sealed interface DeleteActionStep {
@@ -344,11 +355,18 @@ class WhatsAppUiAutomator
             driver.awaitWindowUpdate(WINDOW_EVENT_TIMEOUT_MS)
             checkInterrupts(driver, targetPkg, checkForeground = true)?.let { return it }
 
-            val postRoot = driver.rootNode()
-            val stillPresent =
-                postRoot != null &&
+            var stillPresent = false
+            repeat(MAX_VERIFY_WAIT_STEPS) { attempt ->
+                val postRoot = driver.rootNode()
+                stillPresent =
+                    postRoot != null &&
                     WhatsAppNodeMatcher.isChatListScreen(postRoot) &&
                     WhatsAppNodeMatcher.countVisibleTitleMatches(postRoot, item.chatTitleSnapshot).first > 0
+                if (!stillPresent || attempt == MAX_VERIFY_WAIT_STEPS - 1) {
+                    return@repeat
+                }
+                driver.awaitWindowUpdate(WINDOW_EVENT_TIMEOUT_MS)
+            }
             return ChatAutomationResult.ItemDone(
                 item = item,
                 outcome = if (stillPresent) CleanupItemOutcome.FAILED else CleanupItemOutcome.DELETED,
@@ -364,7 +382,8 @@ class WhatsAppUiAutomator
             strings: WhatsAppStringsMap.LocaleStrings,
         ): Boolean {
             var backAttempted = false
-            for (step in 0 until 4) {
+            var chatsTabClicked = false
+            for (step in 0 until MAX_LAUNCH_WAIT_STEPS) {
                 if (bridge.isAbortRequested() || driver.isDeviceLockedOrScreenOff()) return false
                 val root = driver.rootNode()
                 if (root != null && root.packageName == targetPkg) {
@@ -376,7 +395,14 @@ class WhatsAppUiAutomator
                     if (canNavigateBack) {
                         backAttempted = true
                         driver.performGlobalBack()
-                    } else if (step > 0 && !WhatsAppNodeMatcher.isConversationScreen(root)) {
+                    } else if (!chatsTabClicked) {
+                        val chatsTab = WhatsAppNodeMatcher.findChatsTabNode(root)
+                        if (chatsTab != null && chatsTab.click()) {
+                            chatsTabClicked = true
+                        } else if (step > 1 && !WhatsAppNodeMatcher.isConversationScreen(root)) {
+                            return false
+                        }
+                    } else if (step > 2 && !WhatsAppNodeMatcher.isConversationScreen(root)) {
                         return false
                     }
                 }
@@ -509,7 +535,7 @@ class WhatsAppUiAutomator
             }
             if (checkForeground) {
                 val pkg = driver.rootNode()?.packageName
-                if (pkg != null && pkg != targetPkg && pkg != "android") {
+                if (pkg != null && pkg != targetPkg && pkg !in IGNORED_FOREGROUND_PACKAGES) {
                     return ChatAutomationResult.RunAborted(
                         CleanupRunStatus.ABORTED_SYSTEM_INTERRUPT,
                         "Interrupted by foreground app: $pkg",
@@ -521,8 +547,12 @@ class WhatsAppUiAutomator
 
         companion object {
             val DEFAULT_WHATSAPP_PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
+            private val IGNORED_FOREGROUND_PACKAGES = setOf("android", "com.synapse.wa")
             const val MAX_SCROLL_PAGES = 15
             const val MAX_TRANSIENT_RETRIES = 1
+            const val MAX_DIALOG_WAIT_STEPS = 4
+            const val MAX_VERIFY_WAIT_STEPS = 3
+            const val MAX_LAUNCH_WAIT_STEPS = 6
             const val WINDOW_EVENT_TIMEOUT_MS = 2_500L
         }
     }

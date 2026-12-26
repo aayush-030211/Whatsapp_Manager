@@ -34,6 +34,10 @@ object WhatsAppSelectorRegistry {
             "com.whatsapp.w4b:id/menuitem_conversations_delete",
             "com.whatsapp:id/delete",
             "com.whatsapp.w4b:id/delete",
+            "com.whatsapp:id/delete_chat",
+            "com.whatsapp.w4b:id/delete_chat",
+            "com.whatsapp:id/action_delete",
+            "com.whatsapp.w4b:id/action_delete",
         )
 
     val overflowMenuIds =
@@ -74,6 +78,12 @@ object WhatsAppSelectorRegistry {
         setOf(
             "com.whatsapp:id/conversations_row_pin_icon",
             "com.whatsapp.w4b:id/conversations_row_pin_icon",
+        )
+
+    val chatsTabIds =
+        setOf(
+            "com.whatsapp:id/tab_chats",
+            "com.whatsapp.w4b:id/tab_chats",
         )
 
     val archivedRowIds =

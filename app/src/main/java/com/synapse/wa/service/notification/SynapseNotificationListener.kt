@@ -15,6 +15,7 @@ import com.synapse.wa.data.db.TriggerSource
 import com.synapse.wa.data.prefs.SynapsePreferencesDataStore
 import com.synapse.wa.data.storage.MediaStoreContentObserver
 import com.synapse.wa.domain.spam.SpamClassifier
+import com.synapse.wa.service.storage.WorkScheduler
 import com.synapse.wa.styletwin.data.prefs.StyleTwinPreferences
 import com.synapse.wa.styletwin.service.NotificationReplyCache
 import com.synapse.wa.styletwin.service.ReplyDeliveryCoordinator
@@ -84,7 +85,9 @@ class SynapseNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        mediaStoreContentObserver.register()
+        if (WorkScheduler.isPeriodicReconcileEnabled(this)) {
+            mediaStoreContentObserver.register()
+        }
         Timber.i("NotificationListener connected")
     }
 

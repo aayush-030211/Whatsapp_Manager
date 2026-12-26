@@ -6,12 +6,14 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.PowerManager
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Button
 import androidx.core.view.setPadding
 import com.synapse.wa.R
@@ -62,7 +64,7 @@ class SynapseAccessibilityService : AccessibilityService() {
                 return event != null
             }
 
-            override fun rootNode(): UiNode? = rootInActiveWindow?.let { AndroidUiNode(it) }
+            override fun rootNode(): UiNode? = resolveBestWindowRoot()?.let { AndroidUiNode(it) }
 
             override fun performGlobalBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
 
@@ -173,17 +175,41 @@ class SynapseAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
+    private fun resolveBestWindowRoot() =
+        rootInActiveWindow?.takeIf { node ->
+            val pkg = node.packageName?.toString()
+            pkg in WHATSAPP_PACKAGES
+        } ?: windows.orEmpty()
+            .asSequence()
+            .filter { win ->
+                win.type == AccessibilityWindowInfo.TYPE_APPLICATION
+            }
+            .sortedByDescending { it.layer }
+            .mapNotNull { it.root }
+            .firstOrNull { root ->
+                root.packageName?.toString() in WHATSAPP_PACKAGES
+            }
+            ?: rootInActiveWindow
+
     private fun showAbortHud() {
         if (abortHudView != null) return
         runCatching {
             val wm = getSystemService(WindowManager::class.java) ?: return
+            val pillBg =
+                GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 999f
+                    setColor(Color.parseColor("#FCA5A5"))
+                    setStroke(2, Color.parseColor("#1C2333"))
+                }
             val btn =
                 Button(this).apply {
                     text = getString(R.string.action_abort_cleanup)
-                    setBackgroundColor(Color.WHITE)
-                    setTextColor(Color.BLACK)
-                    typeface = Typeface.MONOSPACE
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    background = pillBg
+                    setTextColor(Color.parseColor("#0E1118"))
+                    typeface = Typeface.DEFAULT_BOLD
+                    isAllCaps = false
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                     setPadding(28)
                     contentDescription = getString(R.string.action_abort_cleanup)
                     setOnClickListener { bridge.requestAbort("OVERLAY_ABORT_BUTTON") }
@@ -213,5 +239,9 @@ class SynapseAccessibilityService : AccessibilityService() {
         runCatching {
             getSystemService(WindowManager::class.java)?.removeViewImmediate(view)
         }
+    }
+
+    companion object {
+        private val WHATSAPP_PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
     }
 }
