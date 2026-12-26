@@ -51,4 +51,65 @@ class BrainPlannerTest {
     fun `returns null for blank input`() {
         assertThat(planner.buildPlan("   ")).isNull()
     }
+
+    @Test
+    fun `handles conversational greeting help and thanks offline`() {
+        val hi = planner.buildPlan("Hi!")!!
+        val help = planner.buildPlan("what can you do?")!!
+        val thanks = planner.buildPlan("thank you")!!
+        assertThat(hi.isConversational).isTrue()
+        assertThat(hi.actions).isEmpty()
+        assertThat(hi.summary).contains("offline")
+        assertThat(help.isConversational).isTrue()
+        assertThat(help.summary).contains("100% offline")
+        assertThat(thanks.isConversational).isTrue()
+    }
+
+    @Test
+    fun `detects otp promotions and week-based inactivity hint`() {
+        val plan = planner.buildPlan("Find promotions, OTP and inactive chats older than 2 weeks")!!
+        val eval = plan.actions.filterIsInstance<PlannedAction.EvaluateCleanupRules>().single()
+        assertThat(eval.staleDaysHint).isEqualTo(14)
+        assertThat(plan.requiresDockHold).isTrue()
+    }
+
+    @Test
+    fun `parses floating bubble show and hide intents without queuing deletion`() {
+        val show = planner.buildPlan("Please float over WhatsApp")!!
+        val hide = planner.buildPlan("Remove bubble")!!
+        assertThat(show.actions).containsExactly(PlannedAction.SetFloatingBubble(enabled = true))
+        assertThat(hide.actions).containsExactly(PlannedAction.SetFloatingBubble(enabled = false))
+        assertThat(hide.highestRisk).isEqualTo(BrainRiskLevel.SAFE)
+    }
+
+    @Test
+    fun `supports unquoted voice delete phrasing with mandatory dock gate`() {
+        val plan = planner.buildPlan("delete chat with Promo Alerts")!!
+        assertThat(plan.highestRisk).isEqualTo(BrainRiskLevel.DESTRUCTIVE)
+        assertThat(plan.requiresDockHold).isTrue()
+        val queue = plan.actions.filterIsInstance<PlannedAction.QueueNamedChatsForDeletion>().single()
+        assertThat(queue.chatTitles).containsExactly("Promo Alerts")
+        assertThat(plan.actions.last()).isEqualTo(PlannedAction.OpenCleanupDock)
+    }
+
+    @Test
+    fun `resolves multi-turn yes and cancel replies against pending plan`() {
+        val initial = planner.buildPlan("Show my status")!!
+        val approved = planner.resolveTurn("do it", initial)
+        assertThat(approved).isInstanceOf(BrainTurnResult.ApprovePending::class.java)
+        assertThat((approved as BrainTurnResult.ApprovePending).planId).isEqualTo(initial.id)
+
+        val second = planner.buildPlan("Turn on dry run")!!
+        val cancelled = planner.resolveTurn("No thanks!", second)
+        assertThat(cancelled).isInstanceOf(BrainTurnResult.CancelPending::class.java)
+        assertThat((cancelled as BrainTurnResult.CancelPending).planId).isEqualTo(second.id)
+        assertThat(planner.classifyFollowUp("notifications")).isNull()
+        assertThat(planner.classifyFollowUp("yesterday")).isNull()
+    }
+
+    @Test
+    fun `records non-negative deterministic planning latency`() {
+        val plan = planner.buildPlan("Show bubble")!!
+        assertThat(plan.planningLatencyMs).isAtLeast(0L)
+    }
 }

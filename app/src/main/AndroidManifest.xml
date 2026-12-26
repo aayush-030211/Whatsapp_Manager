@@ -17,6 +17,10 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Opt-in Floating Companion Bubble & Voice Command permissions -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <!-- Target WhatsApp packages visibility (Android 11+) -->
     <queries>
         <package android:name="com.whatsapp" />
@@ -98,6 +102,11 @@
         <!-- Internal non-exported receiver for Style Twin notification SEND / DISMISS actions -->
         <receiver
             android:name=".styletwin.service.StyleTwinNotificationActionReceiver"
+            android:exported="false" />
+
+        <!-- Internal non-exported floating companion bubble overlay service -->
+        <service
+            android:name=".companion.SynapseCompanionOverlayService"
             android:exported="false" />
 
         <!-- Custom HiltWorkerFactory WorkManager initialization -->

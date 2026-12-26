@@ -8,6 +8,10 @@ import com.synapse.wa.core.logging.PiiRedactingTimberTree
 import com.synapse.wa.service.storage.WorkScheduler
 import com.synapse.wa.styletwin.domain.ml.LiteRtLmStyleProvider
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Provider
@@ -41,7 +45,17 @@ class SynapseApplication : Application(), Configuration.Provider {
         if (BuildConfig.DEBUG) {
             enableStrictMode()
         }
-        workScheduler.schedulePeriodicReconcile()
+        // Zero silent background scans on startup: cancel legacy periodic work unless opted in.
+        cleanupUnoptedPeriodicWork()
+    }
+
+    private fun cleanupUnoptedPeriodicWork() {
+        if (!::workScheduler.isInitialized) return
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            if (!workScheduler.isPeriodicReconcileEnabled()) {
+                workScheduler.cancelPeriodicReconcile()
+            }
+        }
     }
 
     override fun onTrimMemory(level: Int) {

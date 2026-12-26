@@ -29,6 +29,8 @@ sealed interface BrainEvent {
         val planId: String,
     ) : BrainEvent
 
+    data object ConsumeBubbleRequest : BrainEvent
+
     data object DismissBanner : BrainEvent
 }
 
@@ -47,7 +49,8 @@ class BrainViewModel
                 is BrainEvent.UpdateInput -> _uiState.update { it.copy(input = event.text) }
                 is BrainEvent.SubmitInstruction -> submit(event.text)
                 is BrainEvent.ApprovePlan -> approve(event.planId)
-                is BrainEvent.CancelPlan -> updatePlanStatus(event.planId, BrainPlanStatus.CANCELLED, "PLAN CANCELLED")
+                is BrainEvent.CancelPlan -> cancelPlan(event.planId)
+                BrainEvent.ConsumeBubbleRequest -> _uiState.update { it.copy(pendingBubbleRequest = null) }
                 BrainEvent.DismissBanner -> _uiState.update { it.copy(statusBanner = null) }
             }
         }
@@ -55,33 +58,72 @@ class BrainViewModel
         private fun submit(raw: String) {
             val trimmed = raw.trim()
             if (trimmed.isEmpty() || _uiState.value.isRunning) return
-            val plan = planner.buildPlan(trimmed) ?: return
+
+            val pendingPlan = findPendingPlan(_uiState.value.pendingPlanId)
+            val turnResult = planner.resolveTurn(trimmed, pendingPlan) ?: return
             val userMsg = BrainMessage(id = UUID.randomUUID().toString(), isUser = true, text = trimmed)
-            val replyMsg =
-                BrainMessage(
-                    id = UUID.randomUUID().toString(),
-                    isUser = false,
-                    text = plan.summary,
-                    plan = if (plan.actions.isNotEmpty()) plan else null,
-                )
+
+            when (turnResult) {
+                is BrainTurnResult.ApprovePending -> {
+                    val replyMsg =
+                        BrainMessage(
+                            id = UUID.randomUUID().toString(),
+                            isUser = false,
+                            text = "On it — running your approved plan now.",
+                            latencyMs = turnResult.latencyMs,
+                        )
+                    appendMessages(userMsg, replyMsg, nextPendingId = null)
+                    approve(turnResult.planId)
+                }
+                is BrainTurnResult.CancelPending -> {
+                    val replyMsg =
+                        BrainMessage(
+                            id = UUID.randomUUID().toString(),
+                            isUser = false,
+                            text = "Cancelled that plan. Nothing was changed.",
+                            latencyMs = turnResult.latencyMs,
+                        )
+                    appendMessages(userMsg, replyMsg, nextPendingId = null)
+                    updatePlanStatus(turnResult.planId, BrainPlanStatus.CANCELLED, "Plan cancelled")
+                }
+                is BrainTurnResult.NewPlan -> {
+                    val plan = turnResult.plan
+                    val executablePlan = plan.takeIf { it.actions.isNotEmpty() }
+                    val replyMsg =
+                        BrainMessage(
+                            id = UUID.randomUUID().toString(),
+                            isUser = false,
+                            text = plan.summary,
+                            plan = executablePlan,
+                            latencyMs = plan.planningLatencyMs,
+                        )
+                    appendMessages(userMsg, replyMsg, nextPendingId = executablePlan?.id)
+                }
+            }
+        }
+
+        private fun appendMessages(
+            userMsg: BrainMessage,
+            replyMsg: BrainMessage,
+            nextPendingId: String?,
+        ) {
             _uiState.update { state ->
                 state.copy(
                     input = "",
                     messages = (state.messages + userMsg + replyMsg).takeLast(MAX_MESSAGES),
                     statusBanner = null,
+                    pendingPlanId = nextPendingId,
                 )
             }
         }
 
         private fun approve(planId: String) {
-            val targetPlan =
-                _uiState.value.messages
-                    .firstNotNullOfOrNull { it.plan?.takeIf { p -> p.id == planId } }
-                    ?: return
+            val targetPlan = findPlanById(planId) ?: return
             if (targetPlan.status != BrainPlanStatus.AWAITING_APPROVAL || _uiState.value.isRunning) return
 
+            planner.rememberPendingPlan(null)
             viewModelScope.launch {
-                _uiState.update { it.copy(isRunning = true) }
+                _uiState.update { it.copy(isRunning = true, pendingPlanId = null) }
                 updatePlanStatus(planId, BrainPlanStatus.EXECUTING, null)
                 val outcome = executor.execute(targetPlan)
                 val finalStatus = if (outcome.succeeded) BrainPlanStatus.COMPLETED else BrainPlanStatus.FAILED
@@ -95,7 +137,8 @@ class BrainViewModel
                     state.copy(
                         isRunning = false,
                         showDockShortcut = state.showDockShortcut || outcome.openCleanupDock,
-                        statusBanner = if (outcome.succeeded) "TASK COMPLETED" else "TASK PARTIAL / BLOCKED",
+                        pendingBubbleRequest = outcome.floatingBubbleRequest ?: state.pendingBubbleRequest,
+                        statusBanner = if (outcome.succeeded) "Done" else "Finished with an issue",
                         messages =
                             (
                                 state.messages.map { msg ->
@@ -111,14 +154,36 @@ class BrainViewModel
             }
         }
 
+        private fun cancelPlan(planId: String) {
+            if (_uiState.value.pendingPlanId == planId) {
+                planner.rememberPendingPlan(null)
+            }
+            updatePlanStatus(planId, BrainPlanStatus.CANCELLED, "Plan cancelled")
+        }
+
+        private fun findPendingPlan(pendingId: String?): BrainPlan? {
+            if (pendingId == null) return null
+            return findPlanById(pendingId)?.takeIf { it.status == BrainPlanStatus.AWAITING_APPROVAL }
+        }
+
+        private fun findPlanById(planId: String): BrainPlan? =
+            _uiState.value.messages.firstNotNullOfOrNull { it.plan?.takeIf { p -> p.id == planId } }
+
         private fun updatePlanStatus(
             planId: String,
             status: BrainPlanStatus,
             banner: String?,
         ) {
             _uiState.update { state ->
+                val clearedPending =
+                    if (state.pendingPlanId == planId && status != BrainPlanStatus.AWAITING_APPROVAL) {
+                        null
+                    } else {
+                        state.pendingPlanId
+                    }
                 state.copy(
                     statusBanner = banner ?: state.statusBanner,
+                    pendingPlanId = clearedPending,
                     messages =
                         state.messages.map { msg ->
                             if (msg.plan?.id == planId) {

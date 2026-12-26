@@ -12,12 +12,14 @@ import com.synapse.wa.service.storage.WorkScheduler
 import com.synapse.wa.styletwin.data.prefs.StyleTwinPreferences
 import com.synapse.wa.styletwin.domain.consent.ConsentRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /** Immutable dashboard UI state exposing the three primary metrics and system telemetry. */
@@ -30,6 +32,7 @@ data class DashboardUiState(
     val totalSortedFiles: Int = 0,
     val permissions: PermissionSnapshot = PermissionSnapshot(),
     val moveModeEnabled: Boolean = false,
+    val autoScanEnabled: Boolean = false,
     val isReconciling: Boolean = false,
     val styleTwinEnabled: Boolean = false,
     val styleTwinPaused: Boolean = false,
@@ -50,6 +53,10 @@ sealed interface DashboardEvent {
     data class ToggleStyleTwinPause(
         val paused: Boolean,
     ) : DashboardEvent
+
+    data class ToggleAutoScan(
+        val enabled: Boolean,
+    ) : DashboardEvent
 }
 
 @HiltViewModel
@@ -65,6 +72,7 @@ class DashboardViewModel
         private val styleTwinConsentRepo: ConsentRepository,
     ) : ViewModel() {
         private val isReconciling = MutableStateFlow(false)
+        private val autoScanEnabled = MutableStateFlow(false)
         private val logLines =
             MutableStateFlow(
                 listOf(
@@ -85,6 +93,7 @@ class DashboardViewModel
                 logLines,
                 styleTwinPrefs.prefsFlow,
                 styleTwinConsentRepo.observeOptedInCount(),
+                autoScanEnabled,
             ) { values ->
                 val stats = values[0] as com.synapse.wa.data.db.StorageSavedStats
                 val adsFlagged = values[1] as Int
@@ -97,6 +106,7 @@ class DashboardViewModel
                 val logs = values[6] as List<String>
                 val stPrefs = values[7] as com.synapse.wa.styletwin.data.prefs.StyleTwinPrefsState
                 val stOptedIn = values[8] as Int
+                val autoScan = values[9] as Boolean
 
                 DashboardUiState(
                     storageSavedBytes = stats.dedupedBytes + stats.freedBytes,
@@ -107,6 +117,7 @@ class DashboardViewModel
                     totalSortedFiles = stats.totalVerifiedFiles,
                     permissions = perms,
                     moveModeEnabled = prefs.moveModeEnabled,
+                    autoScanEnabled = autoScan,
                     isReconciling = running,
                     styleTwinEnabled = stPrefs.styleTwinEnabled,
                     styleTwinPaused = stPrefs.globalPause,
@@ -123,6 +134,10 @@ class DashboardViewModel
             viewModelScope.launch {
                 repository.ensureDefaultRulesSeeded()
                 permissionManager.refresh()
+                autoScanEnabled.value =
+                    withContext(Dispatchers.IO) {
+                        workScheduler.isPeriodicReconcileEnabled()
+                    }
             }
         }
 
@@ -134,6 +149,12 @@ class DashboardViewModel
                 DashboardEvent.RunReconcileNow -> runReconcile()
                 is DashboardEvent.ToggleStyleTwinPause -> {
                     viewModelScope.launch { styleTwinConsentRepo.setGlobalPause(event.paused) }
+                }
+                is DashboardEvent.ToggleAutoScan -> {
+                    autoScanEnabled.value = event.enabled
+                    viewModelScope.launch(Dispatchers.IO) {
+                        workScheduler.setPeriodicReconcileEnabled(event.enabled)
+                    }
                 }
             }
         }

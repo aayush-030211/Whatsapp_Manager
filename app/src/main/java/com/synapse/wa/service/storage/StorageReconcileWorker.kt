@@ -66,29 +66,33 @@ class StorageReconcileWorker
         }
     }
 
-/** Schedules battery-respecting periodic and debounced one-shot storage reconciliation. */
+/** Schedules opt-in periodic and manual/debounced one-shot storage reconciliation. */
 @Singleton
 class WorkScheduler
     @Inject
     constructor(
         private val context: Context,
     ) {
+        /** Schedules periodic reconciliation ONLY if the user has explicitly opted in. */
         fun schedulePeriodicReconcile() {
-            val constraints =
-                Constraints.Builder()
-                    .setRequiresBatteryNotLow(true)
-                    .build()
-            val request =
-                PeriodicWorkRequestBuilder<StorageReconcileWorker>(6, TimeUnit.HOURS)
-                    .setInitialDelay(30, TimeUnit.SECONDS)
-                    .setConstraints(constraints)
-                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
-                    .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                StorageReconcileWorker.PERIODIC_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
-                request,
-            )
+            if (!isPeriodicReconcileEnabled(context)) {
+                Timber.i("Periodic reconcile not scheduled: user opt-in is disabled")
+                return
+            }
+            enqueuePeriodicInternal(context)
+        }
+
+        /** Safely cancels the unique periodic storage reconciliation job. */
+        fun cancelPeriodicReconcile() {
+            cancelPeriodicInternal(context)
+        }
+
+        /** Returns whether periodic background auto-scan is enabled (defaults to `false`). */
+        fun isPeriodicReconcileEnabled(): Boolean = isPeriodicReconcileEnabled(context)
+
+        /** Persists the user's auto-scan opt-in choice and schedules or cancels accordingly. */
+        fun setPeriodicReconcileEnabled(enabled: Boolean) {
+            setPeriodicReconcileEnabled(context, enabled)
         }
 
         fun enqueueDebouncedReconcile(initialDelaySeconds: Long = 2L) {
@@ -106,5 +110,62 @@ class WorkScheduler
                 ExistingWorkPolicy.REPLACE,
                 request,
             )
+        }
+
+        companion object {
+            private const val PREFS_NAME = "synapse_background_prefs"
+            private const val KEY_PERIODIC_RECONCILE_ENABLED = "periodic_reconcile_enabled"
+
+            /** Returns whether periodic background auto-scan is enabled (defaults to `false`). */
+            fun isPeriodicReconcileEnabled(context: Context): Boolean =
+                context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .getBoolean(KEY_PERIODIC_RECONCILE_ENABLED, false)
+
+            /** Persists opt-in preference and immediately schedules or cancels the periodic worker. */
+            fun setPeriodicReconcileEnabled(
+                context: Context,
+                enabled: Boolean,
+            ) {
+                context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(KEY_PERIODIC_RECONCILE_ENABLED, enabled)
+                    .apply()
+                if (enabled) {
+                    enqueuePeriodicInternal(context)
+                } else {
+                    cancelPeriodicInternal(context)
+                }
+            }
+
+            private fun enqueuePeriodicInternal(context: Context) {
+                val constraints =
+                    Constraints.Builder()
+                        .setRequiresBatteryNotLow(true)
+                        .build()
+                val request =
+                    PeriodicWorkRequestBuilder<StorageReconcileWorker>(6, TimeUnit.HOURS)
+                        .setInitialDelay(30, TimeUnit.SECONDS)
+                        .setConstraints(constraints)
+                        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+                        .build()
+                runCatching {
+                    WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                        StorageReconcileWorker.PERIODIC_WORK_NAME,
+                        ExistingPeriodicWorkPolicy.KEEP,
+                        request,
+                    )
+                }.onFailure { err ->
+                    Timber.w(err, "Failed to schedule periodic reconcile work")
+                }
+            }
+
+            private fun cancelPeriodicInternal(context: Context) {
+                runCatching {
+                    WorkManager.getInstance(context)
+                        .cancelUniqueWork(StorageReconcileWorker.PERIODIC_WORK_NAME)
+                }.onFailure { err ->
+                    Timber.w(err, "Failed to cancel periodic reconcile work")
+                }
+            }
         }
     }

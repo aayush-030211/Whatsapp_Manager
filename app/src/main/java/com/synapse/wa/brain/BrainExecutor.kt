@@ -24,6 +24,7 @@ data class BrainExecutionOutcome(
     val succeeded: Boolean,
     val logLines: List<String>,
     val openCleanupDock: Boolean = false,
+    val floatingBubbleRequest: Boolean? = null,
 )
 
 /**
@@ -48,6 +49,7 @@ class BrainExecutor
             val logs = mutableListOf<String>()
             var allOk = true
             var openDock = false
+            var bubbleRequest: Boolean? = null
 
             for (action in plan.actions) {
                 when (action) {
@@ -88,6 +90,15 @@ class BrainExecutor
                         preferencesDataStore.setMaxChatsPerRun(action.limit)
                         logs += "OK: Max chats per run set to ${action.limit}"
                     }
+                    is PlannedAction.SetFloatingBubble -> {
+                        bubbleRequest = action.enabled
+                        logs +=
+                            if (action.enabled) {
+                                "OK: Turning on the Floating WhatsApp Bubble (grant overlay permission if prompted)"
+                            } else {
+                                "OK: Hiding the Floating WhatsApp Bubble"
+                            }
+                    }
                     PlannedAction.OpenCleanupDock -> {
                         openDock = true
                         logs += "READY: Open Cleanup Dock and hold 1.2s to confirm deletion in WhatsApp"
@@ -98,6 +109,7 @@ class BrainExecutor
                 succeeded = allOk,
                 logLines = logs,
                 openCleanupDock = openDock,
+                floatingBubbleRequest = bubbleRequest,
             )
         }
 
@@ -109,11 +121,12 @@ class BrainExecutor
             val prefs = preferencesDataStore.preferencesFlow.first()
             val perms = permissionManager.snapshot.value
             val savedMb = (stats.dedupedBytes + stats.freedBytes) / BYTES_PER_MB
-            val mode = if (prefs.moveModeEnabled) "MOVE" else "COPY"
-            val dryRun = if (prefs.dryRunDefault) "DRY_RUN" else "LIVE"
-            return "STATUS: ${savedMb}MB saved | ${stats.totalVerifiedFiles} files | " +
-                "$ads ads | $pending pending | $mode | $dryRun | " +
-                "ALL_FILES=${perms.isStorageReady} | A11Y=${perms.hasAccessibilityEnabled}"
+            val mode = if (prefs.moveModeEnabled) "Move" else "Copy"
+            val dryRun = if (prefs.dryRunDefault) "Dry Run" else "Live"
+            return "STATUS: ${savedMb}MB saved · ${stats.totalVerifiedFiles} files · " +
+                "$ads ads · $pending pending · $mode · $dryRun · " +
+                "Storage=${if (perms.isStorageReady) "Ready" else "Off"} · " +
+                "A11y=${if (perms.hasAccessibilityEnabled) "Ready" else "Off"}"
         }
 
         private suspend fun runReconcile(): Pair<Boolean, String> =
@@ -121,7 +134,7 @@ class BrainExecutor
                 is AppResult.Success -> {
                     val s = res.value
                     true to
-                        "OK: Reconciled scanned=${s.scannedCount}, sorted=${s.sortedCount}, " +
+                        "OK: Sorted scanned=${s.scannedCount}, sorted=${s.sortedCount}, " +
                         "deduped=${s.dedupedCount}, unsorted=${s.unsortedCount}"
                 }
                 is AppResult.Failure -> false to "BLOCKED: Reconcile failed (${res.error.code})"
@@ -182,7 +195,7 @@ class BrainExecutor
                     queuedCount++
                 }
             }
-            return "OK: Queued $queuedCount chat(s) as SELECTED in Cleanup Dock"
+            return "OK: Queued $queuedCount chat(s) in Cleanup Dock for 1.2s hold confirmation"
         }
 
         private fun buildChatKey(

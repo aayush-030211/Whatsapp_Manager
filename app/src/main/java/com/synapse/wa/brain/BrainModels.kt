@@ -13,7 +13,7 @@ sealed interface PlannedAction {
     val risk: BrainRiskLevel
 
     data object ShowStatusSummary : PlannedAction {
-        override val label: String = "Read live storage, queue, and permission summary"
+        override val label: String = "Check storage, queue, and permission summary"
         override val risk: BrainRiskLevel = BrainRiskLevel.SAFE
     }
 
@@ -27,9 +27,9 @@ sealed interface PlannedAction {
     ) : PlannedAction {
         override val label: String =
             if (staleDaysHint != null) {
-                "Scan known chats for spam & inactivity (>$staleDaysHint days)"
+                "Scan chats for spam, OTPs & inactivity (>$staleDaysHint days)"
             } else {
-                "Run spam & TTL rules to surface unwanted chats"
+                "Run spam, promo & OTP rules to surface unwanted chats"
             }
         override val risk: BrainRiskLevel = BrainRiskLevel.SAFE
     }
@@ -39,7 +39,7 @@ sealed interface PlannedAction {
         val isGroup: Boolean = false,
     ) : PlannedAction {
         override val label: String =
-            "Queue ${chatTitles.size} chat(s) in Cleanup Dock for hold-to-delete: " +
+            "Queue ${chatTitles.size} chat(s) in Cleanup Dock for 1.2s hold-to-delete: " +
                 chatTitles.joinToString(", ")
         override val risk: BrainRiskLevel = BrainRiskLevel.DESTRUCTIVE
     }
@@ -47,7 +47,7 @@ sealed interface PlannedAction {
     data class SetDryRun(
         val enabled: Boolean,
     ) : PlannedAction {
-        override val label: String = "Set Cleanup Dry Run = ${if (enabled) "ON" else "OFF"}"
+        override val label: String = "Set Cleanup Dry Run to ${if (enabled) "ON" else "OFF"}"
         override val risk: BrainRiskLevel = if (enabled) BrainRiskLevel.SAFE else BrainRiskLevel.REVIEW
     }
 
@@ -77,6 +77,18 @@ sealed interface PlannedAction {
         override val risk: BrainRiskLevel = BrainRiskLevel.SAFE
     }
 
+    data class SetFloatingBubble(
+        val enabled: Boolean,
+    ) : PlannedAction {
+        override val label: String =
+            if (enabled) {
+                "Turn on Floating WhatsApp Bubble"
+            } else {
+                "Hide Floating WhatsApp Bubble"
+            }
+        override val risk: BrainRiskLevel = BrainRiskLevel.SAFE
+    }
+
     data object OpenCleanupDock : PlannedAction {
         override val label: String = "Open Cleanup Dock for 1.2s hold-to-delete confirmation"
         override val risk: BrainRiskLevel = BrainRiskLevel.SAFE
@@ -92,7 +104,26 @@ data class BrainPlan(
     val highestRisk: BrainRiskLevel,
     val requiresDockHold: Boolean,
     val status: BrainPlanStatus = BrainPlanStatus.AWAITING_APPROVAL,
+    val planningLatencyMs: Long = 0L,
+    val isConversational: Boolean = false,
 )
+
+/** Result of resolving a conversational turn against an optional pending plan. */
+sealed interface BrainTurnResult {
+    data class ApprovePending(
+        val planId: String,
+        val latencyMs: Long,
+    ) : BrainTurnResult
+
+    data class CancelPending(
+        val planId: String,
+        val latencyMs: Long,
+    ) : BrainTurnResult
+
+    data class NewPlan(
+        val plan: BrainPlan,
+    ) : BrainTurnResult
+}
 
 /** Lifecycle state of a [BrainPlan]. */
 enum class BrainPlanStatus {
@@ -109,6 +140,7 @@ data class BrainMessage(
     val isUser: Boolean,
     val text: String,
     val plan: BrainPlan? = null,
+    val latencyMs: Long? = null,
 )
 
 /** Immutable UI state for [BrainScreen]. */
@@ -119,14 +151,18 @@ data class BrainUiState(
     val quickPrompts: List<String> = DEFAULT_PROMPTS,
     val showDockShortcut: Boolean = false,
     val statusBanner: String? = null,
+    val pendingPlanId: String? = null,
+    val pendingBubbleRequest: Boolean? = null,
 ) {
     companion object {
         val DEFAULT_PROMPTS =
             listOf(
-                "Give me status summary",
-                "Find spam and unwanted chats",
-                "Sort my WhatsApp media now",
-                "Switch to safe copy mode",
+                "What can you do?",
+                "Show my status",
+                "Find spam & OTP chats",
+                "Sort WhatsApp media",
+                "Show bubble",
+                "Safe copy mode",
                 "Turn on dry run",
                 "Pause Style Twin",
             )
@@ -137,14 +173,14 @@ data class BrainUiState(
                     id = "welcome",
                     isUser = false,
                     text =
-                        "SYNAPSE BRAIN ONLINE // OFFLINE MODE\n" +
-                            "Assign me a task in plain English. I will build a plan first and ask " +
-                            "for your approval before running anything. Real WhatsApp deletions " +
-                            "always go through Cleanup Dock + 1.2s hold gate.\n\n" +
-                            "Examples:\n" +
-                            "- Delete chats \"Promo Bot\", \"Old Group\"\n" +
-                            "- Find spam and inactive chats > 30 days\n" +
-                            "- Sort my WhatsApp media and switch to copy mode",
+                        "Hi! I'm Synapse Brain — your private on-device assistant.\n" +
+                            "Everything runs 100% locally with zero cloud calls. I always show a plan " +
+                            "first and ask before acting. Real WhatsApp deletions always go through " +
+                            "Cleanup Dock with a 1.2s hold gate.\n\n" +
+                            "Type or tap the mic to try:\n" +
+                            "• \"Delete chats Promo Bot, Old Group\"\n" +
+                            "• \"Find spam, OTP and inactive chats > 30 days\"\n" +
+                            "• \"Show bubble\" or \"Sort my WhatsApp media\"",
                 ),
             )
     }

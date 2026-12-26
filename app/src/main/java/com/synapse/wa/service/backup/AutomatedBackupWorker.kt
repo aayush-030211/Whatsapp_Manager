@@ -221,9 +221,25 @@ class AutomatedBackupScheduler
             )
         }
 
-        /** Cancels the periodic automated backup schedule. */
+        /** Cancels the periodic automated backup schedule safely. */
         fun cancelPeriodicBackup() {
-            WorkManager.getInstance(context).cancelUniqueWork(AutomatedBackupWorker.PERIODIC_WORK_NAME)
+            runCatching {
+                WorkManager.getInstance(context)
+                    .cancelUniqueWork(AutomatedBackupWorker.PERIODIC_WORK_NAME)
+            }.onFailure { err ->
+                Timber.w(err, "Failed to cancel periodic automated backup")
+            }
+        }
+
+        /** Cancels both periodic and one-time scheduled automated backups safely. */
+        fun cancelScheduledBackups() {
+            runCatching {
+                val wm = WorkManager.getInstance(context)
+                wm.cancelUniqueWork(AutomatedBackupWorker.PERIODIC_WORK_NAME)
+                wm.cancelUniqueWork(AutomatedBackupWorker.ONE_TIME_WORK_NAME)
+            }.onFailure { err ->
+                Timber.w(err, "Failed to cancel scheduled automated backups")
+            }
         }
 
         companion object {
