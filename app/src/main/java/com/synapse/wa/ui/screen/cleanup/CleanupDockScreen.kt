@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -58,7 +59,6 @@ import com.synapse.wa.ui.theme.SynapseColors
 import com.synapse.wa.ui.theme.SynapseCornerRadius
 import com.synapse.wa.ui.theme.SynapseMotion
 import com.synapse.wa.ui.theme.SynapseTheme
-import java.util.Locale
 
 @Composable
 fun CleanupDockScreen(
@@ -195,22 +195,16 @@ private fun CleanupQueueBody(
             modifier = modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
-            MonochromeEmptyState(
-                title = if (hasQuery) "No matching chats" else "All clear",
-                message =
-                    if (hasQuery) {
-                        "No queued items match \"${state.searchQuery}\"."
-                    } else {
-                        stringResource(R.string.empty_junk_queue)
-                    },
-                ctaLabel = if (hasQuery) "Clear search" else null,
-                onCtaClick =
-                    if (hasQuery) {
-                        { onEvent(CleanupDockEvent.UpdateSearchQuery("")) }
-                    } else {
-                        null
-                    },
-            )
+            if (hasQuery) {
+                MonochromeEmptyState(
+                    title = "No matching chats",
+                    message = "No queued items match \"${state.searchQuery}\".",
+                    ctaLabel = "Clear search",
+                    onCtaClick = { onEvent(CleanupDockEvent.UpdateSearchQuery("")) },
+                )
+            } else {
+                CleanupEmptyGuide()
+            }
         }
     } else {
         LazyColumn(
@@ -246,26 +240,92 @@ private fun CleanupQueueBody(
 }
 
 @Composable
+private fun CleanupEmptyGuide() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = SynapseColors.CarbonSurface.copy(alpha = 0.88f),
+        shape = RoundedCornerShape(SynapseCornerRadius.TacticalCard),
+        border = BorderStroke(1.dp, SynapseColors.GraphiteBorder),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "Nothing to clean yet",
+                style = MaterialTheme.typography.titleLarge,
+                color = SynapseColors.PureWhite,
+            )
+            Text(
+                text = "Chats you ask Brain to delete or spam rules catch will show up here for review.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = SynapseColors.SilverLabel,
+            )
+            GuideStepRow(step = "1", text = "Check the chats you want removed")
+            GuideStepRow(step = "2", text = "Tap Keep on any chat to protect it forever")
+            GuideStepRow(step = "3", text = "Hold the bottom button for 1.2s to confirm")
+        }
+    }
+}
+
+@Composable
+private fun GuideStepRow(
+    step: String,
+    text: String,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(24.dp)
+                    .background(SynapseColors.MintAccent.copy(alpha = 0.16f), CircleShape)
+                    .border(1.dp, SynapseColors.MintAccent.copy(alpha = 0.45f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = step,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = SynapseColors.MintAccent,
+            )
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = SynapseColors.PureWhite,
+        )
+    }
+}
+
+@Composable
 private fun CleanupHeaderControls(
     state: CleanupDockUiState,
     isExpanded: Boolean,
     onEvent: (CleanupDockEvent) -> Unit,
 ) {
+    val selectionLabel =
+        if (state.selectedCount == 0) {
+            "No chats selected"
+        } else {
+            "${state.selectedCount} of ${state.maxChatsPerRun} selected"
+        }
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = SynapseColors.CarbonSurface,
+        color = SynapseColors.CarbonSurface.copy(alpha = 0.90f),
         shape = RoundedCornerShape(SynapseCornerRadius.TacticalCard),
         border = BorderStroke(1.dp, SynapseColors.GraphiteBorder),
     ) {
         if (isExpanded) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "SELECTED ${state.selectedCount} / ${state.maxChatsPerRun}",
+                        text = selectionLabel,
                         style = MaterialTheme.typography.titleMedium,
                         color = SynapseColors.PureWhite,
                     )
@@ -276,34 +336,34 @@ private fun CleanupHeaderControls(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     MaxChatsStepper(maxChats = state.maxChatsPerRun, onEvent = onEvent)
-                    DarkGlassButton(
+                    HeaderActionChip(
                         text = stringResource(R.string.action_select_all),
                         onClick = { onEvent(CleanupDockEvent.ToggleSelectAll(true)) },
                     )
-                    DarkGlassButton(
+                    HeaderActionChip(
                         text = stringResource(R.string.action_clear_selection),
                         onClick = { onEvent(CleanupDockEvent.ToggleSelectAll(false)) },
                     )
                 }
             }
         } else {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "SELECTED ${state.selectedCount} / ${state.maxChatsPerRun}",
+                        text = selectionLabel,
                         style = MaterialTheme.typography.titleMedium,
                         color = SynapseColors.PureWhite,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        DarkGlassButton(
+                        HeaderActionChip(
                             text = stringResource(R.string.action_select_all),
                             onClick = { onEvent(CleanupDockEvent.ToggleSelectAll(true)) },
                         )
-                        DarkGlassButton(
+                        HeaderActionChip(
                             text = stringResource(R.string.action_clear_selection),
                             onClick = { onEvent(CleanupDockEvent.ToggleSelectAll(false)) },
                         )
@@ -314,7 +374,12 @@ private fun CleanupHeaderControls(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    DryRunToggleRow(isDryRun = state.isDryRun, onEvent = onEvent)
+                    DryRunToggleRow(
+                        isDryRun = state.isDryRun,
+                        onEvent = onEvent,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     MaxChatsStepper(maxChats = state.maxChatsPerRun, onEvent = onEvent)
                 }
             }
@@ -323,22 +388,61 @@ private fun CleanupHeaderControls(
 }
 
 @Composable
+private fun HeaderActionChip(
+    text: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(SynapseCornerRadius.Pill),
+        color = SynapseColors.SlateMuted,
+        border = BorderStroke(1.dp, SynapseColors.GraphiteBorder),
+        modifier = Modifier.defaultMinSize(minHeight = 36.dp),
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = SynapseColors.PureWhite,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
 private fun DryRunToggleRow(
     isDryRun: Boolean,
     onEvent: (CleanupDockEvent) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = if (isDryRun) "DRY RUN: ON" else "MODE: LIVE DELETE",
-            style = MaterialTheme.typography.labelMedium,
-            color = if (isDryRun) SynapseColors.SilverLabel else SynapseColors.PureWhite,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         LightSwitchToggle(
             checked = isDryRun,
             onCheckedChange = { onEvent(CleanupDockEvent.SetDryRun(it)) },
-            label = "Toggle dry run mode",
+            label = "Safe preview mode",
         )
+        Column {
+            Text(
+                text = if (isDryRun) "Safe preview" else "Live delete",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = if (isDryRun) SynapseColors.MintAccent else SynapseColors.CoralSoft,
+            )
+            Text(
+                text = if (isDryRun) "Tests safely, deletes nothing" else "Removes chats in WhatsApp",
+                style = MaterialTheme.typography.labelSmall,
+                color = SynapseColors.SteelSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -347,25 +451,62 @@ private fun MaxChatsStepper(
     maxChats: Int,
     onEvent: (CleanupDockEvent) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        DarkGlassButton(
-            text = "-",
-            onClick = {
-                val next = (maxChats - 1).coerceAtLeast(SynapsePreferences.MIN_CHATS_PER_RUN)
-                onEvent(CleanupDockEvent.SetMaxChatsPerRun(next))
-            },
-        )
+    Surface(
+        shape = RoundedCornerShape(SynapseCornerRadius.Pill),
+        color = SynapseColors.SlateMuted,
+        border = BorderStroke(1.dp, SynapseColors.GraphiteBorder),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            StepperCircleButton(
+                label = "−",
+                contentDesc = "Decrease max chats per run",
+                onClick = {
+                    val next = (maxChats - 1).coerceAtLeast(SynapsePreferences.MIN_CHATS_PER_RUN)
+                    onEvent(CleanupDockEvent.SetMaxChatsPerRun(next))
+                },
+            )
+            Text(
+                text = "Max $maxChats",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = SynapseColors.BoneAccent,
+                modifier = Modifier.padding(horizontal = 4.dp),
+                maxLines = 1,
+            )
+            StepperCircleButton(
+                label = "+",
+                contentDesc = "Increase max chats per run",
+                onClick = {
+                    val next = (maxChats + 1).coerceAtMost(SynapsePreferences.HARD_MAX_CHATS_PER_RUN)
+                    onEvent(CleanupDockEvent.SetMaxChatsPerRun(next))
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepperCircleButton(
+    label: String,
+    contentDesc: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier =
+            Modifier
+                .size(32.dp)
+                .background(SynapseColors.CarbonSurface, CircleShape)
+                .clickable(role = Role.Button, onClickLabel = contentDesc, onClick = onClick)
+                .semantics { contentDescription = contentDesc },
+        contentAlignment = Alignment.Center,
+    ) {
         Text(
-            text = " MAX $maxChats ",
-            style = MaterialTheme.typography.labelMedium,
-            color = SynapseColors.BoneAccent,
-        )
-        DarkGlassButton(
-            text = "+",
-            onClick = {
-                val next = (maxChats + 1).coerceAtMost(SynapsePreferences.HARD_MAX_CHATS_PER_RUN)
-                onEvent(CleanupDockEvent.SetMaxChatsPerRun(next))
-            },
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = SynapseColors.PureWhite,
         )
     }
 }
@@ -418,7 +559,9 @@ private fun JunkQueueRow(
 ) {
     val isSelected = item.status == JunkStatus.SELECTED
     val ageDays = ((nowMs - item.lastMessageTimestampMs).coerceAtLeast(0L) / 86_400_000L)
-    val pkgTag = if (item.sourcePackage == "com.whatsapp.w4b") "W4B" else "WA"
+    val pkgTag = if (item.sourcePackage == "com.whatsapp.w4b") "WhatsApp Business" else "WhatsApp"
+    val ageLabel = if (ageDays <= 0L) "Today" else "${ageDays}d ago"
+    val checkShape = RoundedCornerShape(8.dp)
 
     Surface(
         modifier =
@@ -426,11 +569,21 @@ private fun JunkQueueRow(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 76.dp),
         shape = RoundedCornerShape(SynapseCornerRadius.TacticalCard),
-        color = if (isSelected) SynapseColors.Obsidian else SynapseColors.CarbonSurface,
+        color =
+            if (isSelected) {
+                SynapseColors.MintAccent.copy(alpha = 0.08f)
+            } else {
+                SynapseColors.CarbonSurface.copy(alpha = 0.90f)
+            },
         border =
             BorderStroke(
                 width = if (isSelected) 1.5.dp else 1.dp,
-                color = if (isSelected) SynapseColors.PureWhite else SynapseColors.GraphiteBorder,
+                color =
+                    if (isSelected) {
+                        SynapseColors.MintAccent.copy(alpha = 0.70f)
+                    } else {
+                        SynapseColors.GraphiteBorder
+                    },
             ),
     ) {
         Row(
@@ -440,7 +593,7 @@ private fun JunkQueueRow(
                     .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 48dp touch target monochrome tactical checkbox
+            // 48dp accessible touch target with soft rounded mint checkbox
             Box(
                 modifier =
                     Modifier
@@ -460,15 +613,22 @@ private fun JunkQueueRow(
                 Box(
                     modifier =
                         Modifier
-                            .size(22.dp)
-                            .background(if (isSelected) SynapseColors.PureWhite else SynapseColors.PitchBlack)
-                            .border(1.5.dp, SynapseColors.PureWhite),
+                            .size(24.dp)
+                            .background(
+                                color = if (isSelected) SynapseColors.MintAccent else SynapseColors.Obsidian,
+                                shape = checkShape,
+                            )
+                            .border(
+                                width = 1.5.dp,
+                                color = if (isSelected) SynapseColors.MintAccent else SynapseColors.AshDivider,
+                                shape = checkShape,
+                            ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isSelected) {
                         Text(
-                            text = "X",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            text = "✓",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = SynapseColors.PitchBlack,
                         )
                     }
@@ -491,37 +651,49 @@ private fun JunkQueueRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
-                        color = if (item.spamScore >= 0.65f) SynapseColors.PureWhite else SynapseColors.SlateMuted,
-                        shape = RoundedCornerShape(SynapseCornerRadius.None),
+                        color =
+                            if (item.spamScore >= 0.65f) {
+                                SynapseColors.CoralSoft.copy(alpha = 0.16f)
+                            } else {
+                                SynapseColors.SlateMuted
+                            },
+                        shape = RoundedCornerShape(SynapseCornerRadius.Pill),
                     ) {
                         Text(
-                            text = item.matchedRuleLabel.uppercase(Locale.US),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            text = item.matchedRuleLabel,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (item.spamScore >= 0.65f) SynapseColors.PitchBlack else SynapseColors.PureWhite,
+                            color =
+                                if (item.spamScore >= 0.65f) {
+                                    SynapseColors.CoralSoft
+                                } else {
+                                    SynapseColors.SilverLabel
+                                },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Text(
-                        text = "$pkgTag • ${ageDays}D • ${String.format(Locale.US, "%.2f", item.spamScore)}",
+                        text = "$pkgTag · $ageLabel",
                         style = MaterialTheme.typography.labelSmall,
-                        color = SynapseColors.SilverLabel,
+                        color = SynapseColors.SteelSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            DarkGlassButton(
-                text = "SAFE",
+            HeaderActionChip(
+                text = "Keep",
                 onClick = onSkipAllowlist,
             )
         }
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Preview(showBackground = true, backgroundColor = 0xFF0E1118)
 @Composable
 private fun CleanupDockPreview() {
     SynapseTheme(forceReducedMotion = true) {
