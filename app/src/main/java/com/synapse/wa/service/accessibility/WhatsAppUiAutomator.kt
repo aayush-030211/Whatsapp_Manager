@@ -386,32 +386,46 @@ class WhatsAppUiAutomator
             for (step in 0 until MAX_LAUNCH_WAIT_STEPS) {
                 if (bridge.isAbortRequested() || driver.isDeviceLockedOrScreenOff()) return false
                 val root = driver.rootNode()
-                if (root != null && root.packageName == targetPkg) {
-                    if (WhatsAppNodeMatcher.isChatListScreen(root)) return true
-                    val canNavigateBack =
-                        !backAttempted &&
-                            WhatsAppNodeMatcher.isConversationScreen(root) &&
-                            !WhatsAppNodeMatcher.isDeleteConfirmDialog(root, strings)
-                    if (canNavigateBack) {
-                        backAttempted = true
-                        driver.performGlobalBack()
-                    } else if (!chatsTabClicked) {
-                        val chatsTab = WhatsAppNodeMatcher.findChatsTabNode(root)
-                        if (chatsTab != null && chatsTab.click()) {
-                            chatsTabClicked = true
-                        } else if (step > 1 && !WhatsAppNodeMatcher.isConversationScreen(root)) {
-                            return false
-                        }
-                    } else if (step > 2 && !WhatsAppNodeMatcher.isConversationScreen(root)) {
-                        return false
+                val outcome =
+                    if (root != null && root.packageName == targetPkg) {
+                        stepTowardChatList(root, driver, strings, step, backAttempted, chatsTabClicked)
+                    } else {
+                        LaunchStepOutcome.WAIT
                     }
-                }
+                if (outcome == LaunchStepOutcome.READY) return true
+                if (outcome == LaunchStepOutcome.ABORT) return false
+                if (outcome == LaunchStepOutcome.BACK_SENT) backAttempted = true
+                if (outcome == LaunchStepOutcome.CHATS_TAB_CLICKED) chatsTabClicked = true
                 driver.awaitWindowUpdate(WINDOW_EVENT_TIMEOUT_MS)
             }
             val finalRoot = driver.rootNode()
             return finalRoot != null &&
                 finalRoot.packageName == targetPkg &&
                 WhatsAppNodeMatcher.isChatListScreen(finalRoot)
+        }
+
+        private enum class LaunchStepOutcome { READY, ABORT, BACK_SENT, CHATS_TAB_CLICKED, WAIT }
+
+        private fun stepTowardChatList(
+            root: UiNode,
+            driver: AccessibilityDriver,
+            strings: WhatsAppStringsMap.LocaleStrings,
+            step: Int,
+            backAttempted: Boolean,
+            chatsTabClicked: Boolean,
+        ): LaunchStepOutcome {
+            if (WhatsAppNodeMatcher.isChatListScreen(root)) return LaunchStepOutcome.READY
+            val isConversation = WhatsAppNodeMatcher.isConversationScreen(root)
+            if (!backAttempted && isConversation && !WhatsAppNodeMatcher.isDeleteConfirmDialog(root, strings)) {
+                driver.performGlobalBack()
+                return LaunchStepOutcome.BACK_SENT
+            }
+            if (!chatsTabClicked) {
+                val chatsTab = WhatsAppNodeMatcher.findChatsTabNode(root)
+                if (chatsTab != null && chatsTab.click()) return LaunchStepOutcome.CHATS_TAB_CLICKED
+            }
+            val stallLimit = if (chatsTabClicked) 2 else 1
+            return if (step > stallLimit && !isConversation) LaunchStepOutcome.ABORT else LaunchStepOutcome.WAIT
         }
 
         private sealed interface RowSearchResult {
