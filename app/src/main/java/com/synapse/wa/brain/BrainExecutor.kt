@@ -172,27 +172,27 @@ class BrainExecutor
                 )
                 if (chatDao.getByKey(chatKey)?.isAllowlisted == true) {
                     skippedAllowlisted++
-                    continue
-                }
-                val existing = junkQueueDao.findActiveByChatKey(chatKey)
-                if (existing == null) {
-                    junkQueueDao.insert(
-                        JunkQueueEntity(
-                            chatKey = chatKey,
-                            sourcePackage = WHATSAPP_PKG,
-                            chatTitleSnapshot = title,
-                            isGroup = isGroup,
-                            status = JunkStatus.SELECTED,
-                            matchedRuleId = BRAIN_RULE_ID,
-                            matchedRuleLabel = "Brain Assignment (User Approved)",
-                            spamScore = 1.0f,
-                            triggerSource = TriggerSource.SPAM_CLASSIFIER,
-                            lastMessageTimestampMs = nowMs,
-                            queuedAtMs = nowMs,
-                            updatedAtMs = nowMs,
-                        ),
-                    )
-                    queuedCount++
+                } else {
+                    val existing = junkQueueDao.findActiveByChatKey(chatKey)
+                    if (existing == null) {
+                        junkQueueDao.insert(
+                            JunkQueueEntity(
+                                chatKey = chatKey,
+                                sourcePackage = WHATSAPP_PKG,
+                                chatTitleSnapshot = title,
+                                isGroup = isGroup,
+                                status = JunkStatus.SELECTED,
+                                matchedRuleId = BRAIN_RULE_ID,
+                                matchedRuleLabel = "Brain Assignment (User Approved)",
+                                spamScore = 1.0f,
+                                triggerSource = TriggerSource.SPAM_CLASSIFIER,
+                                lastMessageTimestampMs = nowMs,
+                                queuedAtMs = nowMs,
+                                updatedAtMs = nowMs,
+                            ),
+                        )
+                        queuedCount++
+                    }
                 }
             }
             val skippedNote =
