@@ -126,7 +126,7 @@ fun DitheredHoldButton(
                 .clip(shape)
                 .border(
                     width = if (enabled) 1.5.dp else 1.dp,
-                    color = if (enabled) SynapseColors.PureWhite else SynapseColors.SlateMuted,
+                    color = if (enabled) SynapseColors.MintAccent else SynapseColors.SlateMuted,
                     shape = shape,
                 )
                 .semantics(mergeDescendants = true) {
@@ -239,43 +239,27 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBayerFallback(
     reducedMotion: Boolean,
 ) {
     if (progress <= 0f) return
+    val fillWidth = size.width * progress.coerceIn(0f, 1f)
     if (reducedMotion) {
         drawRect(
-            color = SynapseColors.PureWhite,
-            size = Size(width = size.width * progress.coerceIn(0f, 1f), height = size.height),
+            color = SynapseColors.MintAccent,
+            size = Size(width = fillWidth, height = size.height),
         )
         return
     }
-    val cell = 8f
-    val bayer =
-        intArrayOf(
-            0, 8, 2, 10,
-            12, 4, 14, 6,
-            3, 11, 1, 9,
-            15, 7, 13, 5,
-        )
-    var row = 0
-    var y = 0f
-    while (y < size.height) {
-        var col = 0
-        var x = 0f
-        while (x < size.width) {
-            val u = x / size.width.coerceAtLeast(1f)
-            val threshold = (bayer[(row and 3) * 4 + (col and 3)] + 0.5f) / 16f
-            val band = ((progress * 1.18f - u) * 5f).coerceIn(0f, 1f)
-            if (band >= threshold) {
-                drawRect(
-                    color = SynapseColors.PureWhite,
-                    topLeft = Offset(x, y),
-                    size = Size(cell, cell),
-                )
-            }
-            x += cell
-            col++
-        }
-        y += cell
-        row++
-    }
+    drawRect(
+        brush =
+            Brush.horizontalGradient(
+                colors =
+                    listOf(
+                        SynapseColors.AuroraIndigo,
+                        SynapseColors.MintAccent,
+                    ),
+                startX = 0f,
+                endX = fillWidth.coerceAtLeast(1f),
+            ),
+        size = Size(width = fillWidth, height = size.height),
+    )
 }
 
 /**
@@ -316,26 +300,26 @@ fun LightSwitchToggle(
             modifier =
                 Modifier
                     .width(52.dp)
-                    .height(28.dp),
+                    .height(30.dp),
         ) {
-            val corner = CornerRadius(4f, 4f)
+            val corner = CornerRadius(size.height / 2f, size.height / 2f)
             drawRoundRect(
-                color = if (checked) SynapseColors.PureWhite else SynapseColors.Obsidian,
+                color = if (checked) SynapseColors.MintAccent else SynapseColors.SlateMuted,
                 cornerRadius = corner,
             )
             drawRoundRect(
-                color = if (checked) SynapseColors.PureWhite else SynapseColors.AshDivider,
+                color = if (checked) SynapseColors.MintAccent else SynapseColors.AshDivider,
                 cornerRadius = corner,
-                style = Stroke(width = 2.5f),
+                style = Stroke(width = 2f),
             )
             val pad = 4f
-            val knobW = (size.width - pad * 2) * 0.46f
-            val knobX = pad + thumbProgress * (size.width - pad * 2 - knobW)
+            val knobSize = size.height - pad * 2
+            val knobX = pad + thumbProgress * (size.width - pad * 2 - knobSize)
             drawRoundRect(
                 color = if (checked) SynapseColors.PitchBlack else SynapseColors.PureWhite,
                 topLeft = Offset(knobX, pad),
-                size = Size(knobW, size.height - pad * 2),
-                cornerRadius = CornerRadius(2f, 2f),
+                size = Size(knobSize, knobSize),
+                cornerRadius = CornerRadius(knobSize / 2f, knobSize / 2f),
             )
         }
     }
@@ -424,21 +408,18 @@ fun DotBorderButton(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            drawRect(SynapseColors.Obsidian)
-            val strokeColor = if (enabled) SynapseColors.PureWhite else SynapseColors.SlateMuted
-            drawRect(
+            val radius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
+            drawRoundRect(color = SynapseColors.CarbonSurface.copy(alpha = 0.85f), cornerRadius = radius)
+            val strokeColor = if (enabled) SynapseColors.BoneAccent else SynapseColors.SlateMuted
+            drawRoundRect(
                 color = strokeColor,
+                cornerRadius = radius,
                 style =
                     Stroke(
-                        width = 2f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), dashPhase),
+                        width = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), dashPhase),
                     ),
             )
-            val dotR = 3.5f
-            drawCircle(strokeColor, dotR, Offset(dotR, dotR))
-            drawCircle(strokeColor, dotR, Offset(size.width - dotR, dotR))
-            drawCircle(strokeColor, dotR, Offset(dotR, size.height - dotR))
-            drawCircle(strokeColor, dotR, Offset(size.width - dotR, size.height - dotR))
         }
         Text(
             text = text,
@@ -488,9 +469,14 @@ fun SpinningBorderButton(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            drawRect(SynapseColors.CarbonSurface)
+            val radius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
+            drawRoundRect(color = SynapseColors.CarbonSurface, cornerRadius = radius)
             if (reducedMotion || !isActive) {
-                drawRect(SynapseColors.PureWhite, style = Stroke(width = 3f))
+                drawRoundRect(
+                    color = SynapseColors.MintAccent,
+                    cornerRadius = radius,
+                    style = Stroke(width = 2.dp.toPx()),
+                )
             } else {
                 val rad = Math.toRadians(angle.toDouble())
                 val cx = size.width * 0.5f
@@ -498,19 +484,20 @@ fun SpinningBorderButton(
                 val r = size.width.coerceAtLeast(size.height)
                 val p1 = Offset(cx + (cos(rad) * r).toFloat(), cy + (sin(rad) * r).toFloat())
                 val p2 = Offset(cx - (cos(rad) * r).toFloat(), cy - (sin(rad) * r).toFloat())
-                drawRect(
+                drawRoundRect(
                     brush =
                         Brush.linearGradient(
                             colors =
                                 listOf(
-                                    SynapseColors.PureWhite,
-                                    SynapseColors.GraphiteBorder,
-                                    SynapseColors.SteelSecondary,
+                                    SynapseColors.MintAccent,
+                                    SynapseColors.AuroraIndigo,
+                                    SynapseColors.BoneAccent,
                                 ),
                             start = p1,
                             end = p2,
                         ),
-                    style = Stroke(width = 3.5f),
+                    cornerRadius = radius,
+                    style = Stroke(width = 2.dp.toPx()),
                 )
             }
         }
@@ -543,7 +530,7 @@ fun SlidingTextButton(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 52.dp),
         shape = RoundedCornerShape(SynapseCornerRadius.Pill),
-        color = SynapseColors.PureWhite,
+        color = SynapseColors.MintAccent,
         contentColor = SynapseColors.PitchBlack,
     ) {
         Row(
@@ -574,8 +561,8 @@ fun SlidingTextButton(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (badgeCount != null) {
                     Text(
-                        text = "[%02d]".format(badgeCount),
-                        style = MaterialTheme.typography.labelMedium,
+                        text = "$badgeCount",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = SynapseColors.PitchBlack,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -583,14 +570,14 @@ fun SlidingTextButton(
                 Box(
                     modifier =
                         Modifier
-                            .size(24.dp)
+                            .size(26.dp)
                             .background(SynapseColors.PitchBlack, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "->",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SynapseColors.PureWhite,
+                        text = "→",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = SynapseColors.MintAccent,
                     )
                 }
             }
@@ -622,9 +609,14 @@ fun DotMatrixMetricTile(
             ),
         label = "metricCount",
     )
-    val bgColor = if (emphasized) SynapseColors.PureWhite else SynapseColors.CarbonSurface
-    val fgColor = if (emphasized) SynapseColors.PitchBlack else SynapseColors.PureWhite
-    val subColor = if (emphasized) SynapseColors.SlateMuted else SynapseColors.SilverLabel
+    val bgColor =
+        if (emphasized) {
+            SynapseColors.MintAccent.copy(alpha = 0.14f)
+        } else {
+            SynapseColors.CarbonSurface.copy(alpha = 0.88f)
+        }
+    val fgColor = if (emphasized) SynapseColors.MintAccent else SynapseColors.PureWhite
+    val subColor = if (emphasized) SynapseColors.PureWhite.copy(alpha = 0.82f) else SynapseColors.SilverLabel
 
     val cardModifier =
         modifier
@@ -640,8 +632,13 @@ fun DotMatrixMetricTile(
         color = bgColor,
         border =
             BorderStroke(
-                width = if (emphasized) 2.dp else 1.dp,
-                color = if (emphasized) SynapseColors.PureWhite else SynapseColors.GraphiteBorder,
+                width = if (emphasized) 1.5.dp else 1.dp,
+                color =
+                    if (emphasized) {
+                        SynapseColors.MintAccent.copy(alpha = 0.65f)
+                    } else {
+                        SynapseColors.GraphiteBorder
+                    },
             ),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -698,15 +695,17 @@ fun QuadrixStatusGrid(
 ) {
     Canvas(modifier = modifier.size(36.dp)) {
         val step = size.width / 4f
-        val cellSize = step * 0.65f
+        val cellSize = step * 0.68f
+        val radius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
         for (idx in 0 until 16) {
             val r = idx / 4
             val c = idx % 4
-            val color = if (idx < activeCells) SynapseColors.PureWhite else SynapseColors.SlateMuted
-            drawRect(
+            val color = if (idx < activeCells) SynapseColors.MintAccent else SynapseColors.SlateMuted
+            drawRoundRect(
                 color = color,
                 topLeft = Offset(c * step + 1f, r * step + 1f),
                 size = Size(cellSize, cellSize),
+                cornerRadius = radius,
             )
         }
     }
@@ -722,30 +721,30 @@ fun TerminalBootLog(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(SynapseCornerRadius.None),
-        color = SynapseColors.Obsidian,
+        shape = RoundedCornerShape(SynapseCornerRadius.TacticalCard),
+        color = SynapseColors.CarbonSurface.copy(alpha = 0.85f),
         border = BorderStroke(1.dp, SynapseColors.GraphiteBorder),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "SYS // DIAGNOSTIC STREAM",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "Activity Log",
+                    style = MaterialTheme.typography.labelMedium,
                     color = SynapseColors.SilverLabel,
                 )
                 Text(
-                    text = "OFFLINE_ZERO_NET",
+                    text = "Offline & Private",
                     style = MaterialTheme.typography.labelSmall,
-                    color = SynapseColors.BoneAccent,
+                    color = SynapseColors.MintAccent,
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             lines.takeLast(5).forEach { line ->
                 Text(
-                    text = "> $line",
+                    text = "• $line",
                     style = MaterialTheme.typography.labelSmall,
                     color = SynapseColors.BoneAccent,
                     maxLines = 1,
@@ -770,33 +769,42 @@ fun TopUtilityStrip(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(SynapseColors.Obsidian)
+                .background(SynapseColors.Obsidian.copy(alpha = 0.94f))
                 .statusBarsPadding()
-                .border(1.dp, SynapseColors.GraphiteBorder)
-                .horizontalScroll(rememberScrollState()),
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items.forEach { (route, label) ->
             val selected = route == currentRoute
             Box(
                 modifier =
                     Modifier
-                        .widthIn(min = 60.dp)
-                        .defaultMinSize(minHeight = 48.dp)
-                        .background(if (selected) SynapseColors.PureWhite else SynapseColors.Obsidian)
+                        .widthIn(min = 64.dp)
+                        .defaultMinSize(minHeight = 40.dp)
+                        .background(
+                            color = if (selected) SynapseColors.MintAccent else SynapseColors.CarbonSurface,
+                            shape = RoundedCornerShape(999.dp),
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (selected) SynapseColors.MintAccent else SynapseColors.GraphiteBorder,
+                            shape = RoundedCornerShape(999.dp),
+                        )
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Tab,
                             onClick = { onNavigate(route) },
                         )
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = label,
+                    text = label.lowercase().replaceFirstChar { it.uppercase() },
                     style =
-                        MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         ),
                     color = if (selected) SynapseColors.PitchBlack else SynapseColors.SilverLabel,
                     maxLines = 1,

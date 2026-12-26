@@ -111,7 +111,7 @@ fun DashboardScreen(
                         title = stringResource(R.string.metric_ads_flagged),
                         numericValue = state.adsFlaggedCount.toLong(),
                         formattedDisplay = state.adsFlaggedCount.toString(),
-                        subtitle = "RULE ENGINE // METADATA ONLY",
+                        subtitle = "Metadata only, stays on device",
                         modifier = Modifier.weight(1f).semantics { testTag = "metric_ads_flagged" },
                         onClick = onNavigateCleanup,
                     )
@@ -135,7 +135,7 @@ fun DashboardScreen(
                     title = stringResource(R.string.metric_ads_flagged),
                     numericValue = state.adsFlaggedCount.toLong(),
                     formattedDisplay = state.adsFlaggedCount.toString(),
-                    subtitle = "RULE ENGINE // METADATA ONLY",
+                    subtitle = "Metadata only, stays on device",
                     modifier = Modifier.semantics { testTag = "metric_ads_flagged" },
                     onClick = onNavigateCleanup,
                 )
@@ -147,9 +147,9 @@ fun DashboardScreen(
                 formattedDisplay = state.pendingDeletionCount.toString(),
                 subtitle =
                     if (state.pendingDeletionCount > 0) {
-                        "TAP TO REVIEW IN CLEANUP DOCK"
+                        "Tap to review in Cleanup"
                     } else {
-                        "QUEUE CLEAR // CONFIRM GATE ARMED"
+                        "All clear · 1.2s hold safety active"
                     },
                 emphasized = state.pendingDeletionCount > 0,
                 modifier = Modifier.semantics { testTag = "metric_pending_deletion" },
@@ -167,13 +167,13 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 SpinningBorderButton(
-                    text = if (state.isReconciling) "RECONCILING..." else stringResource(R.string.action_run_reconcile),
+                    text = if (state.isReconciling) "Scanning…" else stringResource(R.string.action_run_reconcile),
                     onClick = { onEvent(DashboardEvent.RunReconcileNow) },
                     isActive = state.isReconciling || state.permissions.isStorageReady,
                     modifier = Modifier.weight(1f),
                 )
                 DarkGlassButton(
-                    text = "RUN LOG",
+                    text = "History",
                     onClick = onNavigateRunLog,
                     modifier = Modifier.weight(0.55f),
                 )
@@ -181,7 +181,7 @@ fun DashboardScreen(
 
             if (!state.permissions.isFullyArmed) {
                 DotBorderButton(
-                    text = "SETUP REQUIRED PERMISSIONS",
+                    text = "Set up permissions",
                     onClick = onNavigateOnboarding,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -212,32 +212,32 @@ private fun HeaderStatusBlock(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(SynapseCornerRadius.TacticalCard),
-        color = SynapseColors.CarbonSurface,
+        color = SynapseColors.CarbonSurface.copy(alpha = 0.88f),
         border = BorderStroke(1.dp, SynapseColors.GraphiteBorder),
         onClick = onOpenOnboarding,
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "SYNAPSE.WA // OS COMPACT",
+                    text = "Synapse",
                     style = MaterialTheme.typography.headlineMedium,
                     color = SynapseColors.PureWhite,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                val modeTag = if (moveModeEnabled) "MOVE" else "COPY-VERIFY"
+                val modeTag = if (moveModeEnabled) "Move mode" else "Safe copy"
                 val storageTag =
                     when (permissions.storageTier) {
-                        StorageAccessTier.MANAGE_EXTERNAL_STORAGE -> "ALL_FILES"
-                        StorageAccessTier.SAF_WITH_READ_MEDIA -> "SAF_FALLBACK"
-                        StorageAccessTier.NONE -> "NO_STORAGE"
+                        StorageAccessTier.MANAGE_EXTERNAL_STORAGE -> "Files ready"
+                        StorageAccessTier.SAF_WITH_READ_MEDIA -> "Limited storage"
+                        StorageAccessTier.NONE -> "Needs storage"
                     }
-                val a11yTag = if (permissions.hasAccessibilityEnabled) "ON" else "OFF"
+                val a11yTag = if (permissions.hasAccessibilityEnabled) "Helper on" else "Helper off"
                 Text(
-                    text = "$storageTag • $modeTag • A11Y=$a11yTag",
+                    text = "$storageTag · $modeTag · $a11yTag",
                     style = MaterialTheme.typography.labelSmall,
                     color = SynapseColors.SilverLabel,
                 )
@@ -266,17 +266,17 @@ private fun CryptoStatusNavTrigger(onClick: () -> Unit) {
                     testTag = "dashboard_crypto_nav"
                 },
         shape = RoundedCornerShape(SynapseCornerRadius.TacticalCard),
-        color = SynapseColors.CarbonSurface,
+        color = SynapseColors.CarbonSurface.copy(alpha = 0.88f),
         border = BorderStroke(1.dp, SynapseColors.GraphiteBorder),
         onClick = onClick,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "CRYPTO // HYBRID PQC & BACKUPS",
+                text = "Security & backups",
                 style = MaterialTheme.typography.labelMedium,
                 color = SynapseColors.PureWhite,
                 maxLines = 1,
@@ -284,9 +284,9 @@ private fun CryptoStatusNavTrigger(onClick: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "${stringResource(R.string.crypto_nav_label)} ->",
+                text = "${stringResource(R.string.crypto_nav_label)} →",
                 style = MaterialTheme.typography.labelMedium,
-                color = SynapseColors.BoneAccent,
+                color = SynapseColors.MintAccent,
             )
         }
     }
@@ -302,7 +302,7 @@ internal fun formatBytes(bytes: Long): String {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Preview(showBackground = true, backgroundColor = 0xFF0E1118)
 @Composable
 private fun DashboardScreenPreview() {
     SynapseTheme(forceReducedMotion = true) {

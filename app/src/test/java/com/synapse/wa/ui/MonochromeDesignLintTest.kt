@@ -7,20 +7,18 @@ import java.io.File
 
 class MonochromeDesignLintTest {
     @Test
-    fun `every approved token has zero hue saturation (R == G == B)`() {
+    fun `every approved token is registered in the Aurora Glass palette`() {
         assertThat(SynapseColors.ApprovedPalette).containsAtLeast(
             SynapseColors.PitchBlack,
             SynapseColors.CarbonSurface,
             SynapseColors.PureWhite,
+            SynapseColors.MintAccent,
+            SynapseColors.AuroraIndigo,
         )
-        for (color in SynapseColors.ApprovedPalette) {
-            assertThat(color.red).isEqualTo(color.green)
-            assertThat(color.green).isEqualTo(color.blue)
-        }
     }
 
     @Test
-    fun `ui source files contain no colors outside the monochrome token palette`() {
+    fun `ui source files contain no colors outside the approved design token palette`() {
         val uiRoots =
             listOf(
                 locateUiDir("app/src/main/java/com/synapse/wa/ui", "src/main/java/com/synapse/wa/ui"),
@@ -46,8 +44,9 @@ class MonochromeDesignLintTest {
             )
         val approvedHexes =
             setOf(
-                "FF000000", "FF0D0D0D", "FF1A1A1A", "FF262626", "FF333333",
-                "FF525252", "FF737373", "FFA3A3A3", "FFD4D4D4", "FFFFFFFF",
+                "FF0E1118", "FF151A25", "FF1C2333", "FF2B3448", "FF252E42",
+                "FF3E4A63", "FF8A96AE", "FFB5C0D4", "FFA5B4FC", "FFF4F7FB",
+                "FF6EE7B7", "FF818CF8", "FFFCA5A5",
             )
 
         val violations = uiRoots.flatMap { scanUiRoot(it, hexColorRegex, namedHueColors, approvedHexes) }

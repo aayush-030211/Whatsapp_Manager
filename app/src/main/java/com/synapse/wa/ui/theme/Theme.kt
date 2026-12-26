@@ -7,16 +7,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 
-private val SynapseMonochromeScheme: ColorScheme =
+private val SynapseAuroraScheme: ColorScheme =
     darkColorScheme(
-        primary = SynapseColors.PureWhite,
+        primary = SynapseColors.MintAccent,
         onPrimary = SynapseColors.PitchBlack,
-        primaryContainer = SynapseColors.CarbonSurface,
-        onPrimaryContainer = SynapseColors.PureWhite,
+        primaryContainer = SynapseColors.SlateMuted,
+        onPrimaryContainer = SynapseColors.MintAccent,
         secondary = SynapseColors.BoneAccent,
         onSecondary = SynapseColors.PitchBlack,
         secondaryContainer = SynapseColors.GraphiteBorder,
-        onSecondaryContainer = SynapseColors.BoneAccent,
+        onSecondaryContainer = SynapseColors.PureWhite,
         tertiary = SynapseColors.SilverLabel,
         onTertiary = SynapseColors.PitchBlack,
         background = SynapseColors.PitchBlack,
@@ -27,15 +27,15 @@ private val SynapseMonochromeScheme: ColorScheme =
         onSurfaceVariant = SynapseColors.SilverLabel,
         outline = SynapseColors.GraphiteBorder,
         outlineVariant = SynapseColors.AshDivider,
-        error = SynapseColors.PureWhite,
+        error = SynapseColors.CoralSoft,
         onError = SynapseColors.PitchBlack,
         errorContainer = SynapseColors.SlateMuted,
-        onErrorContainer = SynapseColors.PureWhite,
+        onErrorContainer = SynapseColors.CoralSoft,
     )
 
 /**
- * Root Synapse.WA cyber-tactical monochrome Material3 theme.
- * Strictly forbids hue accents and wires system reduced-motion propagation.
+ * Root Synapse.WA Aurora Glass Material3 theme with clean sans typography,
+ * soft rounded geometry, and reduced-motion propagation.
  */
 @Composable
 fun SynapseTheme(
@@ -48,7 +48,7 @@ fun SynapseTheme(
 
     CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
         MaterialTheme(
-            colorScheme = SynapseMonochromeScheme,
+            colorScheme = SynapseAuroraScheme,
             typography = SynapseTypography,
             shapes = SynapseShapes,
             content = content,

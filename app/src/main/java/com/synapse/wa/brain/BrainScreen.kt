@@ -106,7 +106,7 @@ private fun BrainHeader(
             Modifier
                 .fillMaxWidth()
                 .background(SynapseColors.Obsidian)
-                .border(1.dp, SynapseColors.GraphiteBorder, RoundedCornerShape(4.dp))
+                .border(1.dp, SynapseColors.GraphiteBorder, RoundedCornerShape(18.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -128,7 +128,7 @@ private fun BrainHeader(
                 modifier =
                     Modifier
                         .defaultMinSize(minHeight = 48.dp)
-                        .background(SynapseColors.PureWhite, RoundedCornerShape(4.dp))
+                        .background(SynapseColors.MintAccent, RoundedCornerShape(18.dp))
                         .clickable(onClick = onNavigateCleanupDock)
                         .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
@@ -153,7 +153,7 @@ private fun BrainBanner(
             Modifier
                 .fillMaxWidth()
                 .background(SynapseColors.CarbonSurface)
-                .border(1.dp, SynapseColors.PureWhite, RoundedCornerShape(4.dp))
+                .border(1.dp, SynapseColors.PureWhite, RoundedCornerShape(18.dp))
                 .clickable(onClick = onDismiss)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -187,8 +187,8 @@ private fun QuickPromptStrip(
                 modifier =
                     Modifier
                         .defaultMinSize(minHeight = 48.dp)
-                        .background(SynapseColors.Obsidian, RoundedCornerShape(4.dp))
-                        .border(1.dp, SynapseColors.GraphiteBorder, RoundedCornerShape(4.dp))
+                        .background(SynapseColors.Obsidian, RoundedCornerShape(18.dp))
+                        .border(1.dp, SynapseColors.GraphiteBorder, RoundedCornerShape(18.dp))
                         .clickable(enabled = enabled) { onPick(prompt) }
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
@@ -217,8 +217,8 @@ private fun BrainMessageCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(bg, RoundedCornerShape(4.dp))
-                .border(1.dp, border, RoundedCornerShape(4.dp))
+                .background(bg, RoundedCornerShape(18.dp))
+                .border(1.dp, border, RoundedCornerShape(18.dp))
                 .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -256,8 +256,8 @@ private fun BrainPlanSection(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(SynapseColors.PitchBlack, RoundedCornerShape(4.dp))
-                .border(1.dp, SynapseColors.GraphiteBorder, RoundedCornerShape(4.dp))
+                .background(SynapseColors.PitchBlack, RoundedCornerShape(18.dp))
+                .border(1.dp, SynapseColors.GraphiteBorder, RoundedCornerShape(18.dp))
                 .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -283,7 +283,7 @@ private fun BrainPlanSection(
                         Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
-                            .background(SynapseColors.PureWhite, RoundedCornerShape(4.dp))
+                            .background(SynapseColors.MintAccent, RoundedCornerShape(18.dp))
                             .clickable(enabled = !isRunning, onClick = onApprove)
                             .semantics { contentDescription = "Approve and execute Brain plan" },
                     contentAlignment = Alignment.Center,
@@ -298,8 +298,8 @@ private fun BrainPlanSection(
                     modifier =
                         Modifier
                             .defaultMinSize(minHeight = 48.dp)
-                            .background(SynapseColors.Obsidian, RoundedCornerShape(4.dp))
-                            .border(1.dp, SynapseColors.GraphiteBorder, RoundedCornerShape(4.dp))
+                            .background(SynapseColors.Obsidian, RoundedCornerShape(18.dp))
+                            .border(1.dp, SynapseColors.GraphiteBorder, RoundedCornerShape(18.dp))
                             .clickable(enabled = !isRunning, onClick = onCancel)
                             .padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center,
@@ -317,7 +317,7 @@ private fun BrainPlanSection(
                     Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
-                        .background(SynapseColors.PureWhite, RoundedCornerShape(4.dp))
+                        .background(SynapseColors.MintAccent, RoundedCornerShape(18.dp))
                         .clickable(onClick = onOpenDock),
                 contentAlignment = Alignment.Center,
             ) {
@@ -376,9 +376,9 @@ private fun BrainInputBar(
                         } else {
                             SynapseColors.CarbonSurface
                         },
-                        RoundedCornerShape(4.dp),
+                        RoundedCornerShape(18.dp),
                     )
-                    .border(1.dp, SynapseColors.GraphiteBorder, RoundedCornerShape(4.dp))
+                    .border(1.dp, SynapseColors.GraphiteBorder, RoundedCornerShape(18.dp))
                     .clickable(enabled = input.isNotBlank() && !isRunning, onClick = onSend)
                     .padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center,
