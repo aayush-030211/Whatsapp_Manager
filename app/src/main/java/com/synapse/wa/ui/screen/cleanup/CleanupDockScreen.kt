@@ -52,6 +52,7 @@ import com.synapse.wa.ui.components.MonochromeEmptyState
 import com.synapse.wa.ui.components.MonochromeSearchBar
 import com.synapse.wa.ui.components.MonochromeSkeletonList
 import com.synapse.wa.ui.components.SYNAPSE_EXPANDED_WIDTH_BREAKPOINT
+import com.synapse.wa.ui.shaders.DotLatticeBackground
 import com.synapse.wa.ui.theme.LocalReducedMotion
 import com.synapse.wa.ui.theme.SynapseColors
 import com.synapse.wa.ui.theme.SynapseCornerRadius
@@ -76,6 +77,8 @@ fun CleanupDockScreen(
         val horizontalPadding = if (maxWidth >= SYNAPSE_EXPANDED_WIDTH_BREAKPOINT) 28.dp else 16.dp
         val isExpanded = maxWidth >= SYNAPSE_EXPANDED_WIDTH_BREAKPOINT
 
+        DotLatticeBackground()
+
         Column(
             modifier =
                 Modifier
@@ -89,7 +92,7 @@ fun CleanupDockScreen(
             MonochromeSearchBar(
                 query = state.searchQuery,
                 onQueryChange = { onEvent(CleanupDockEvent.UpdateSearchQuery(it)) },
-                placeholder = "FILTER CHATS OR RULES...",
+                placeholder = "Search chats or rules…",
                 testTagPrefix = "cleanup_search",
             )
 
@@ -163,7 +166,7 @@ fun CleanupDockScreen(
                 if (!state.isDryRun && !state.isAccessibilityArmed) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "ENABLE ACCESSIBILITY SERVICE IN PERMISSIONS FOR LIVE DELETION",
+                        text = "Turn on Accessibility in Permissions to delete inside WhatsApp",
                         style = MaterialTheme.typography.labelSmall,
                         color = SynapseColors.SilverLabel,
                     )
@@ -193,14 +196,14 @@ private fun CleanupQueueBody(
             contentAlignment = Alignment.Center,
         ) {
             MonochromeEmptyState(
-                title = if (hasQuery) "NO MATCHING CHATS" else "QUEUE CLEAR",
+                title = if (hasQuery) "No matching chats" else "All clear",
                 message =
                     if (hasQuery) {
                         "No queued items match \"${state.searchQuery}\"."
                     } else {
                         stringResource(R.string.empty_junk_queue)
                     },
-                ctaLabel = if (hasQuery) "CLEAR SEARCH" else null,
+                ctaLabel = if (hasQuery) "Clear search" else null,
                 onCtaClick =
                     if (hasQuery) {
                         { onEvent(CleanupDockEvent.UpdateSearchQuery("")) }

@@ -3,6 +3,7 @@ package com.synapse.wa.ui.screen.dashboard
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -333,6 +336,29 @@ private fun StatusPillBadge(
 }
 
 @Composable
+private fun SparkleBubbleGlyph(
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val r = size.minDimension * 0.48f
+        val inner = r * 0.30f
+        val path =
+            Path().apply {
+                moveTo(cx, cy - r)
+                quadraticTo(cx + inner * 0.4f, cy - inner * 0.4f, cx + r, cy)
+                quadraticTo(cx + inner * 0.4f, cy + inner * 0.4f, cx, cy + r)
+                quadraticTo(cx - inner * 0.4f, cy + inner * 0.4f, cx - r, cy)
+                quadraticTo(cx - inner * 0.4f, cy - inner * 0.4f, cx, cy - r)
+                close()
+            }
+        drawPath(path = path, color = color)
+    }
+}
+
+@Composable
 private fun CompanionBubbleCard(
     isBubbleRunning: Boolean,
     onToggleBubble: ((Boolean) -> Unit)?,
@@ -401,10 +427,9 @@ private fun CompanionBubbleCard(
                         ),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = "S",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                SparkleBubbleGlyph(
                     color = if (isBubbleRunning) SynapseColors.PitchBlack else SynapseColors.PureWhite,
+                    modifier = Modifier.size(18.dp),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {

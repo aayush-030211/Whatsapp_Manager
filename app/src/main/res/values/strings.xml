@@ -12,17 +12,17 @@
     <string name="metric_storage_breakdown_fmt">%1$s DEDUPED • %2$s FREED</string>
 
     <!-- Actions & Controls -->
-    <string name="action_open_cleanup_dock">OPEN CLEANUP DOCK</string>
-    <string name="action_run_reconcile">RECONCILE STORAGE</string>
-    <string name="action_evaluate_ttl">EVALUATE TTL RULES</string>
-    <string name="action_hold_to_execute">HOLD TO EXECUTE CLEANUP (%1$d)</string>
-    <string name="action_hold_to_dry_run">HOLD FOR DRY RUN (%1$d)</string>
-    <string name="action_abort_cleanup">ABORT CLEANUP</string>
-    <string name="action_reassign_group">REASSIGN GROUP</string>
-    <string name="action_select_all">SELECT ALL</string>
-    <string name="action_clear_selection">CLEAR</string>
-    <string name="action_grant">GRANT</string>
-    <string name="action_open_app_info">OPEN APP INFO</string>
+    <string name="action_open_cleanup_dock">Open Cleanup</string>
+    <string name="action_run_reconcile">Scan Storage</string>
+    <string name="action_evaluate_ttl">Evaluate Rules</string>
+    <string name="action_hold_to_execute">Hold to delete (%1$d)</string>
+    <string name="action_hold_to_dry_run">Hold for safe preview (%1$d)</string>
+    <string name="action_abort_cleanup">Stop Cleanup</string>
+    <string name="action_reassign_group">Move to group</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_clear_selection">Clear</string>
+    <string name="action_grant">Allow</string>
+    <string name="action_open_app_info">Open App Info</string>
 
     <!-- Warnings & Safety Copy -->
     <string name="warning_move_mode_title">ENABLE OPT-IN MOVE MODE?</string>
@@ -31,9 +31,9 @@
     <string name="warning_restricted_settings_body">For sideloaded APKs, open App Info, tap the top-right 3-dot menu, and select \"Allow restricted settings\" before enabling Notification Listener or Accessibility.</string>
 
     <!-- Empty & Error States -->
-    <string name="empty_junk_queue">NO CHATS FLAGGED IN QUEUE. SYSTEM IDLE.</string>
-    <string name="empty_sorted_files">NO SORTED MEDIA INDEXED YET. TAP RECONCILE STORAGE.</string>
-    <string name="empty_run_log">NO CLEANUP RUNS RECORDED.</string>
+    <string name="empty_junk_queue">No chats waiting in Cleanup. Everything is tidy.</string>
+    <string name="empty_sorted_files">No sorted media yet. Tap Scan Storage to organize your files.</string>
+    <string name="empty_run_log">No cleanup runs yet.</string>
     <string name="cleanup_notification_channel_name">Cleanup Execution Telemetry</string>
     <string name="cleanup_notification_title">Synapse.WA Cleanup Active</string>
     <string name="cleanup_notification_progress_fmt">Processing %1$d/%2$d (%3$s)</string>

@@ -89,6 +89,8 @@ class BrainViewModel
                 is BrainTurnResult.NewPlan -> {
                     val plan = turnResult.plan
                     val executablePlan = plan.takeIf { it.actions.isNotEmpty() }
+                    val supersededId =
+                        if (executablePlan != null) _uiState.value.pendingPlanId else null
                     val replyMsg =
                         BrainMessage(
                             id = UUID.randomUUID().toString(),
@@ -97,7 +99,12 @@ class BrainViewModel
                             plan = executablePlan,
                             latencyMs = plan.planningLatencyMs,
                         )
-                    appendMessages(userMsg, replyMsg, nextPendingId = executablePlan?.id)
+                    appendMessages(
+                        userMsg = userMsg,
+                        replyMsg = replyMsg,
+                        nextPendingId = executablePlan?.id ?: _uiState.value.pendingPlanId,
+                        cancelPlanId = supersededId,
+                    )
                 }
             }
         }
@@ -106,11 +113,26 @@ class BrainViewModel
             userMsg: BrainMessage,
             replyMsg: BrainMessage,
             nextPendingId: String?,
+            cancelPlanId: String? = null,
         ) {
             _uiState.update { state ->
+                val updatedHistory =
+                    if (cancelPlanId != null) {
+                        state.messages.map { msg ->
+                            if (msg.plan?.id == cancelPlanId &&
+                                msg.plan.status == BrainPlanStatus.AWAITING_APPROVAL
+                            ) {
+                                msg.copy(plan = msg.plan.copy(status = BrainPlanStatus.CANCELLED))
+                            } else {
+                                msg
+                            }
+                        }
+                    } else {
+                        state.messages
+                    }
                 state.copy(
                     input = "",
-                    messages = (state.messages + userMsg + replyMsg).takeLast(MAX_MESSAGES),
+                    messages = (updatedHistory + userMsg + replyMsg).takeLast(MAX_MESSAGES),
                     statusBanner = null,
                     pendingPlanId = nextPendingId,
                 )

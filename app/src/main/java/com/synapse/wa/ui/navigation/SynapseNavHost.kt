@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -126,6 +127,9 @@ fun SynapseAppShell(
             val target = resolveStartRoute(openStyleTwin = openStyleTwin, initialRoute = initialRoute)
             shouldStartVoiceOnBrain = target == SynapseRoutes.BRAIN && startVoiceOnBrain
             navController.navigate(target) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
                 launchSingleTop = true
                 restoreState = true
             }
@@ -143,6 +147,9 @@ fun SynapseAppShell(
                         shouldStartVoiceOnBrain = false
                     }
                     navController.navigate(target) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
                         launchSingleTop = true
                         restoreState = true
                     }

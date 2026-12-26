@@ -3,7 +3,6 @@ package com.synapse.wa.brain
 import com.synapse.wa.core.result.AppResult
 import com.synapse.wa.core.time.TimeProvider
 import com.synapse.wa.data.db.ChatDao
-import com.synapse.wa.data.db.ChatEntity
 import com.synapse.wa.data.db.JunkQueueDao
 import com.synapse.wa.data.db.JunkQueueEntity
 import com.synapse.wa.data.db.JunkStatus
@@ -157,23 +156,24 @@ class BrainExecutor
         ): String {
             val nowMs = timeProvider.nowMs()
             var queuedCount = 0
+            var skippedAllowlisted = 0
             for (rawTitle in titles) {
                 val title = rawTitle.trim()
                 if (title.isEmpty()) continue
                 val normalized = title.lowercase()
                 val chatKey = buildChatKey(WHATSAPP_PKG, isGroup, normalized)
-                chatDao.upsert(
-                    ChatEntity(
-                        chatKey = chatKey,
-                        sourcePackage = WHATSAPP_PKG,
-                        displayTitle = title,
-                        normalizedTitle = normalized,
-                        isGroup = isGroup,
-                        lastActiveAtMs = nowMs,
-                        createdAtMs = nowMs,
-                        updatedAtMs = nowMs,
-                    ),
+                chatDao.recordActivity(
+                    chatKey = chatKey,
+                    sourcePackage = WHATSAPP_PKG,
+                    displayTitle = title,
+                    normalizedTitle = normalized,
+                    isGroup = isGroup,
+                    timestampMs = nowMs,
                 )
+                if (chatDao.getByKey(chatKey)?.isAllowlisted == true) {
+                    skippedAllowlisted++
+                    continue
+                }
                 val existing = junkQueueDao.findActiveByChatKey(chatKey)
                 if (existing == null) {
                     junkQueueDao.insert(
@@ -195,7 +195,9 @@ class BrainExecutor
                     queuedCount++
                 }
             }
-            return "OK: Queued $queuedCount chat(s) in Cleanup Dock for 1.2s hold confirmation"
+            val skippedNote =
+                if (skippedAllowlisted > 0) " ($skippedAllowlisted protected by allowlist)" else ""
+            return "OK: Queued $queuedCount chat(s) in Cleanup Dock for 1.2s hold confirmation$skippedNote"
         }
 
         private fun buildChatKey(

@@ -72,10 +72,14 @@ class BrainPlanner
             val handledBubble = extractBubbleAction(lower, actions)
             extractStatusAction(lower, actions)
             extractReconcileAction(lower, actions)
-            if (!handledBubble) {
-                extractNamedDeleteActions(trimmed, lower, actions)
-            }
-            extractSpamOrStaleAction(lower, actions)
+            val extractedChatTitles =
+                if (!handledBubble) {
+                    extractNamedDeleteActions(trimmed, lower, actions)
+                } else {
+                    emptyList()
+                }
+            val textForGlobalRules = stripExtractedTitles(lower, extractedChatTitles)
+            extractSpamOrStaleAction(textForGlobalRules, actions)
             extractModeAndLimitActions(lower, actions)
             extractStyleTwinActions(lower, actions)
 
@@ -122,7 +126,7 @@ class BrainPlanner
                         "Anytime! I'm right here on-device whenever you need a quick cleanup or status check."
                     isHelpQuery(lower) ->
                         "I run 100% offline on your phone (zero cloud calls). Here's what I can plan:\n" +
-                            "• Delete chats safely (e.g. \"Delete \"Promo Bot\"\") via Cleanup Dock\n" +
+                            "• Delete chats safely (e.g. Delete \"Promo Bot\") via Cleanup Dock\n" +
                             "• Find spam, promotions, OTPs, or inactive chats (> 30 days)\n" +
                             "• Sort WhatsApp media or switch Copy vs Move mode\n" +
                             "• Show storage status or toggle the Floating WhatsApp Bubble\n" +
@@ -215,13 +219,24 @@ class BrainPlanner
             return null
         }
 
+        private fun stripExtractedTitles(
+            lower: String,
+            titles: List<String>,
+        ): String {
+            var scrubbed = lower
+            for (title in titles) {
+                scrubbed = scrubbed.replace(title.lowercase(), " ")
+            }
+            return scrubbed
+        }
+
         private fun extractNamedDeleteActions(
             raw: String,
             lower: String,
             out: MutableList<PlannedAction>,
-        ) {
+        ): List<String> {
             val hasDeleteVerb = DELETE_VERBS.any { lower.contains(it) }
-            if (!hasDeleteVerb) return
+            if (!hasDeleteVerb) return emptyList()
 
             val quoted = QUOTED_CHAT_REGEX.findAll(raw).map { it.groupValues[1].trim() }.filter { it.isNotEmpty() }
             val names = quoted.toMutableList()
@@ -243,6 +258,7 @@ class BrainPlanner
                 val isGroup = lower.contains("group")
                 out += PlannedAction.QueueNamedChatsForDeletion(chatTitles = deduped, isGroup = isGroup)
             }
+            return deduped
         }
 
         private fun extractModeAndLimitActions(

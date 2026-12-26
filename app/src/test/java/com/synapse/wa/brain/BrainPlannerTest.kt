@@ -112,4 +112,19 @@ class BrainPlannerTest {
         val plan = planner.buildPlan("Show bubble")!!
         assertThat(plan.planningLatencyMs).isAtLeast(0L)
     }
+
+    @Test
+    fun `named delete containing promo does not trigger global spam rule sweep`() {
+        val plan = planner.buildPlan("delete chat Promo Bot")!!
+        assertThat(plan.actions.filterIsInstance<PlannedAction.EvaluateCleanupRules>()).isEmpty()
+        val queue = plan.actions.filterIsInstance<PlannedAction.QueueNamedChatsForDeletion>().single()
+        assertThat(queue.chatTitles).containsExactly("Promo Bot")
+        assertThat(plan.actions.last()).isEqualTo(PlannedAction.OpenCleanupDock)
+    }
+
+    @Test
+    fun `help reply contains clean non-doubled quotes`() {
+        val help = planner.buildPlan("what can you do?")!!
+        assertThat(help.summary).doesNotContain("\"\"")
+    }
 }

@@ -48,6 +48,7 @@ import com.synapse.wa.ui.components.MonochromeSkeletonList
 import com.synapse.wa.ui.components.SYNAPSE_EXPANDED_WIDTH_BREAKPOINT
 import com.synapse.wa.ui.components.SpinningBorderButton
 import com.synapse.wa.ui.screen.dashboard.formatBytes
+import com.synapse.wa.ui.shaders.DotLatticeBackground
 import com.synapse.wa.ui.theme.SynapseColors
 import com.synapse.wa.ui.theme.SynapseCornerRadius
 import com.synapse.wa.ui.theme.SynapseTheme
@@ -71,6 +72,8 @@ fun GroupFilesScreen(
         val horizontalPadding = if (isExpanded) 28.dp else 16.dp
         val folderColumns = if (isExpanded) 3 else 2
 
+        DotLatticeBackground()
+
         Column(
             modifier =
                 Modifier
@@ -88,9 +91,9 @@ fun GroupFilesScreen(
                 onQueryChange = { onEvent(GroupFilesEvent.UpdateSearchQuery(it)) },
                 placeholder =
                     if (state.selectedFolder != null) {
-                        "FILTER FILES OR MEDIA TYPE..."
+                        "Search files or media type…"
                     } else {
-                        "FILTER GROUP FOLDERS..."
+                        "Search group folders…"
                     },
                 testTagPrefix = "files_search",
             )
@@ -231,11 +234,13 @@ private fun FolderGridPane(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SpinningBorderButton(
-            text = stringResource(R.string.action_run_reconcile),
-            onClick = { onEvent(GroupFilesEvent.ReconcileNow) },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (state.folders.isNotEmpty() || state.searchQuery.isNotBlank()) {
+            SpinningBorderButton(
+                text = stringResource(R.string.action_run_reconcile),
+                onClick = { onEvent(GroupFilesEvent.ReconcileNow) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
         if (state.isLoading) {
             MonochromeSkeletonList(
@@ -250,7 +255,7 @@ private fun FolderGridPane(
                 contentAlignment = Alignment.Center,
             ) {
                 MonochromeEmptyState(
-                    title = if (hasQuery) "NO MATCHING FOLDERS" else "NO SORTED FOLDERS",
+                    title = if (hasQuery) "No matching folders" else "No sorted folders yet",
                     message =
                         if (hasQuery) {
                             "No folders match \"${state.searchQuery}\"."
@@ -259,7 +264,7 @@ private fun FolderGridPane(
                         },
                     ctaLabel =
                         if (hasQuery) {
-                            "CLEAR SEARCH"
+                            "Clear search"
                         } else {
                             stringResource(R.string.action_run_reconcile)
                         },
@@ -340,16 +345,16 @@ private fun MoveModeBanner(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (moveModeEnabled) "TRANSFER: MOVE (OPT-IN)" else "TRANSFER: COPY-VERIFY",
+                    text = if (moveModeEnabled) "Move mode (opt-in)" else "Safe copy mode",
                     style = MaterialTheme.typography.titleMedium,
                     color = SynapseColors.PureWhite,
                 )
                 Text(
                     text =
                         if (moveModeEnabled) {
-                            "DELETES WHATSAPP SOURCE AFTER SHA-256"
+                            "Deletes WhatsApp originals after SHA-256 check"
                         } else {
-                            "PRESERVES WHATSAPP ORIGINALS"
+                            "Keeps all WhatsApp originals untouched"
                         },
                     style = MaterialTheme.typography.labelSmall,
                     color = SynapseColors.SilverLabel,
