@@ -113,7 +113,7 @@ class BrainExecutor
             val dryRun = if (prefs.dryRunDefault) "DRY_RUN" else "LIVE"
             return "STATUS: ${savedMb}MB saved | ${stats.totalVerifiedFiles} files | " +
                 "$ads ads | $pending pending | $mode | $dryRun | " +
-                "ALL_FILES=${perms.isStorageReady} | A11Y=${perms.hasAccessibilityService}"
+                "ALL_FILES=${perms.isStorageReady} | A11Y=${perms.hasAccessibilityEnabled}"
         }
 
         private suspend fun runReconcile(): Pair<Boolean, String> =
